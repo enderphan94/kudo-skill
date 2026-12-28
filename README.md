@@ -13,6 +13,8 @@ Or in words: *Scan the hosts in targets.txt and write the report.*
 
 ## What happens
 
+<img src="assets/kudo-scan-flow.png" width="640" alt="Flow map in eight steps. You name the targets and confirm the list. Nine scanners run in Docker: Nmap, Nerva and Naabu for ports and services, BBOT and Nuclei for websites and known holes, testssl.sh and ssh-audit for encryption, BadDNS and DNSRecon for DNS and mail. AI agents read the logs, find attack paths and try to disprove every issue. kudo writes the draft report, and you approve every finding.">
+
 1. **You confirm the list.** kudo looks up the names and shows every address, everything that is left out, and everything that is in doubt.
 2. **Nine scanners run in Docker,** in fixed versions and with fixed options: Nmap, BBOT, testssl.sh, ssh-audit, Nuclei, BadDNS, DNSRecon, Naabu and Nerva. Every result and every log line is saved. What was not checked is listed too.
 3. **AI agents review the results.** They read the logs for what the scanners missed, combine the issues into attack paths, and try to disprove every issue. kudo checks each answer against its rules: no finding without evidence, no guess from a version number.
