@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 383" width="480" height="383" font-family="Helvetica, Arial, sans-serif" role="img" aria-labelledby="coverage-title coverage-words">
+<title id="coverage-title">States of all applicable checks, by group</title>
+<desc id="coverage-words">Cloud takeover: 11 assessed without issue, 3 assessed with issue, 0 partial, 1 inconclusive; DNS: 57 assessed without issue, 13 assessed with issue, 5 partial, 14 inconclusive; Mail: 2 assessed without issue, 4 assessed with issue, 0 partial, 2 inconclusive; Websites, panels: 60 assessed without issue, 4 assessed with issue, 12 partial, 12 inconclusive; TLS: 100 assessed without issue, 24 assessed with issue, 4 partial, 46 inconclusive; Databases: 16 assessed without issue, 1 assessed with issue, 7 partial, 4 inconclusive; Domains: 1 assessed without issue, 1 assessed with issue, 1 partial, 1 inconclusive; Services: 35 assessed without issue, 3 assessed with issue, 20 partial, 24 inconclusive; Ports: 5 assessed without issue, 7 assessed with issue, 12 partial, 4 inconclusive; SSH: 13 assessed without issue, 15 assessed with issue, 0 partial, 42 inconclusive; Known vulnerabilities: 0 assessed without issue, 0 assessed with issue, 86 partial, 66 inconclusive</desc>
+<defs><marker id="coverage-tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#5c5c5c"/></marker></defs>
+<rect x="0" y="0" width="480" height="383" rx="0" fill="#ffffff" stroke="none"/>
+<rect x="8" y="2" width="13" height="13" rx="3" fill="#257de0" stroke="none"/>
+<text x="28" y="13" font-size="14" fill="#191919" text-anchor="start">assessed without issue</text>
+<rect x="244" y="2" width="13" height="13" rx="3" fill="#f47230" stroke="none"/>
+<text x="264" y="13" font-size="14" fill="#191919" text-anchor="start">assessed with issue</text>
+<rect x="8" y="24" width="13" height="13" rx="3" fill="#9a9a9a" stroke="none"/>
+<text x="28" y="35" font-size="14" fill="#191919" text-anchor="start">partial</text>
+<rect x="244" y="24" width="13" height="13" rx="3" fill="#d4d4d4" stroke="none"/>
+<text x="264" y="35" font-size="14" fill="#191919" text-anchor="start">inconclusive</text>
+<path d="M190.0 58V359" stroke="#d9d9d9" stroke-width="1"/>
+<text x="190.0" y="376" font-size="13" fill="#5c5c5c" text-anchor="middle">0%</text>
+<path d="M309.0 58V359" stroke="#d9d9d9" stroke-width="1"/>
+<text x="309.0" y="376" font-size="13" fill="#5c5c5c" text-anchor="middle">50%</text>
+<path d="M428.0 58V359" stroke="#d9d9d9" stroke-width="1"/>
+<text x="428.0" y="376" font-size="13" fill="#5c5c5c" text-anchor="middle">100%</text>
+<text x="180" y="79" font-size="14" text-anchor="end" fill="#191919">Cloud takeover <tspan fill="#5c5c5c">(15)</tspan></text>
+<rect x="190" y="66" width="172.53" height="17" rx="3" fill="#257de0" stroke="none"/>
+<rect x="364.53" y="66" width="45.6" height="17" rx="3" fill="#f47230" stroke="none"/>
+<rect x="412.13" y="66" width="15.87" height="17" rx="3" fill="#d4d4d4" stroke="none"/>
+<text x="436" y="79" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">93%</text>
+<text x="180" y="106" font-size="14" text-anchor="end" fill="#191919">DNS <tspan fill="#5c5c5c">(89)</tspan></text>
+<rect x="190" y="93" width="150.43" height="17" rx="3" fill="#257de0" stroke="none"/>
+<rect x="342.43" y="93" width="32.76" height="17" rx="3" fill="#f47230" stroke="none"/>
+<rect x="377.19" y="93" width="11.37" height="17" rx="3" fill="#9a9a9a" stroke="none"/>
+<rect x="390.56" y="93" width="37.44" height="17" rx="3" fill="#d4d4d4" stroke="none"/>
+<text x="436" y="106" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">79%</text>
+<text x="180" y="133" font-size="14" text-anchor="end" fill="#191919">Mail <tspan fill="#5c5c5c">(8)</tspan></text>
+<rect x="190" y="120" width="57.5" height="17" rx="3" fill="#257de0" stroke="none"/>
+<rect x="249.5" y="120" width="117.0" height="17" rx="3" fill="#f47230" stroke="none"/>
+<rect x="368.5" y="120" width="59.5" height="17" rx="3" fill="#d4d4d4" stroke="none"/>
+<text x="436" y="133" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">75%</text>
+<text x="180" y="160" font-size="14" text-anchor="end" fill="#191919">Websites, panels <tspan fill="#5c5c5c">(88)</tspan></text>
+<rect x="190" y="147" width="160.27" height="17" rx="3" fill="#257de0" stroke="none"/>
+<rect x="352.27" y="147" width="8.82" height="17" rx="3" fill="#f47230" stroke="none"/>
+<rect x="363.09" y="147" width="30.45" height="17" rx="3" fill="#9a9a9a" stroke="none"/>
+<rect x="395.55" y="147" width="32.45" height="17" rx="3" fill="#d4d4d4" stroke="none"/>
+<text x="436" y="160" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">73%</text>
+<text x="180" y="187" font-size="14" text-anchor="end" fill="#191919">TLS <tspan fill="#5c5c5c">(174)</tspan></text>
+<rect x="190" y="174" width="134.78" height="17" rx="3" fill="#257de0" stroke="none"/>
+<rect x="326.78" y="174" width="30.83" height="17" rx="3" fill="#f47230" stroke="none"/>
+<rect x="359.61" y="174" width="3.47" height="17" rx="1.735632183908046" fill="#9a9a9a" stroke="none"/>
+<rect x="365.08" y="174" width="62.92" height="17" rx="3" fill="#d4d4d4" stroke="none"/>
+<text x="436" y="187" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">71%</text>
+<text x="180" y="214" font-size="14" text-anchor="end" fill="#191919">Databases <tspan fill="#5c5c5c">(28)</tspan></text>
+<rect x="190" y="201" width="134.0" height="17" rx="3" fill="#257de0" stroke="none"/>
+<rect x="326.0" y="201" width="6.5" height="17" rx="3" fill="#f47230" stroke="none"/>
+<rect x="334.5" y="201" width="57.5" height="17" rx="3" fill="#9a9a9a" stroke="none"/>
+<rect x="394.0" y="201" width="34.0" height="17" rx="3" fill="#d4d4d4" stroke="none"/>
+<text x="436" y="214" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">61%</text>
+<text x="180" y="241" font-size="14" text-anchor="end" fill="#191919">Domains <tspan fill="#5c5c5c">(4)</tspan></text>
+<rect x="190" y="228" width="57.5" height="17" rx="3" fill="#257de0" stroke="none"/>
+<rect x="249.5" y="228" width="57.5" height="17" rx="3" fill="#f47230" stroke="none"/>
+<rect x="309.0" y="228" width="57.5" height="17" rx="3" fill="#9a9a9a" stroke="none"/>
+<rect x="368.5" y="228" width="59.5" height="17" rx="3" fill="#d4d4d4" stroke="none"/>
+<text x="436" y="241" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">50%</text>
+<text x="180" y="268" font-size="14" text-anchor="end" fill="#191919">Services <tspan fill="#5c5c5c">(82)</tspan></text>
+<rect x="190" y="255" width="99.59" height="17" rx="3" fill="#257de0" stroke="none"/>
+<rect x="291.59" y="255" width="6.71" height="17" rx="3" fill="#f47230" stroke="none"/>
+<rect x="300.29" y="255" width="56.05" height="17" rx="3" fill="#9a9a9a" stroke="none"/>
+<rect x="358.34" y="255" width="69.66" height="17" rx="3" fill="#d4d4d4" stroke="none"/>
+<text x="436" y="268" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">46%</text>
+<text x="180" y="295" font-size="14" text-anchor="end" fill="#191919">Ports <tspan fill="#5c5c5c">(28)</tspan></text>
+<rect x="190" y="282" width="40.5" height="17" rx="3" fill="#257de0" stroke="none"/>
+<rect x="232.5" y="282" width="57.5" height="17" rx="3" fill="#f47230" stroke="none"/>
+<rect x="292.0" y="282" width="100.0" height="17" rx="3" fill="#9a9a9a" stroke="none"/>
+<rect x="394.0" y="282" width="34.0" height="17" rx="3" fill="#d4d4d4" stroke="none"/>
+<text x="436" y="295" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">43%</text>
+<text x="180" y="322" font-size="14" text-anchor="end" fill="#191919">SSH <tspan fill="#5c5c5c">(70)</tspan></text>
+<rect x="190" y="309" width="42.2" height="17" rx="3" fill="#257de0" stroke="none"/>
+<rect x="234.2" y="309" width="49.0" height="17" rx="3" fill="#f47230" stroke="none"/>
+<rect x="285.2" y="309" width="142.8" height="17" rx="3" fill="#d4d4d4" stroke="none"/>
+<text x="436" y="322" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">40%</text>
+<text x="180" y="349" font-size="14" text-anchor="end" fill="#191919">Known vulnerabilities <tspan fill="#5c5c5c">(152)</tspan></text>
+<rect x="190" y="336" width="132.66" height="17" rx="3" fill="#9a9a9a" stroke="none"/>
+<rect x="324.66" y="336" width="103.34" height="17" rx="3" fill="#d4d4d4" stroke="none"/>
+<text x="436" y="349" font-size="14" fill="#191919" text-anchor="start" font-weight="bold">0%</text>
+</svg>

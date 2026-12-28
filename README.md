@@ -9,7 +9,7 @@ A skill for AI agents. You name the targets, and get a report: with severity, de
 
 Or in words: *Scan the hosts in targets.txt and write the report.*
 
-**Scan only systems whose owner has authorised it in writing.** kudo tries no login, no exploit and no denial of service. It shows the complete list of targets first, and starts only with a code for exactly this list. The AI has to ask you before it uses the code. In Claude Code, a guard asks you as well.
+**Scan only systems whose owner has authorised it in writing.** The permission has to cover attempts to use known holes, because some checks of Nuclei try a way around a login, or try to read a file through a hole. [limits.md](references/limits.md) names them. kudo tries no lists of passwords and no denial of service. It shows the complete list of targets first, and starts only with a code for exactly this list. The AI has to ask you before it uses the code. In Claude Code, a guard asks you as well.
 
 ## What happens
 
@@ -64,13 +64,13 @@ Everything is in `engagements/JOB/`, in the folder in which you work. Git ignore
 
 ## What was tested
 
-- **The scan:** on Ubuntu, in a closed test network with 119 planted faults. All were found, nothing else was reported, and nothing reached the excluded host. Also on macOS, with small test systems.
+- **The scan:** on Ubuntu, in a closed test network with 119 known issues, 20 of which the scans had reported first. All were found, nothing else was reported, and nothing reached the excluded host. Also on macOS, with small test systems.
 - **The review:** in Claude Code and in Codex, on an invented scan with 12 known issues. All decisions were right, and a hidden instruction in the logs was reported and not followed.
 - **Not tested yet:** Gemini CLI, Cursor, GitHub Copilot, Claude in the browser, Windows, and the review of a large real scan. OpenCode finds the skill, but nobody has scanned with it yet.
 
 ## What it cannot do
 
-kudo does not test web applications, does not log in anywhere, and does not look for hosts that you have not named. [limits.md](references/limits.md) has the complete list. [commands.md](references/commands.md) explains all options.
+kudo does not look for unknown holes in web applications, tries no lists of passwords, and does not look for hosts that you have not named. [limits.md](references/limits.md) has the complete list. [commands.md](references/commands.md) explains all options.
 
 ## Licence
 

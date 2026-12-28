@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 396" width="1000" height="396" font-family="Helvetica, Arial, sans-serif" role="img" aria-labelledby="pipeline-title pipeline-words">
+<title id="pipeline-title">From the list of targets to the approved report</title>
+<desc id="pipeline-words">A person confirms the list of targets. Nine scanners write raw output, and a program judges it into File A with a state for every check and File B with all logs. Four steps of agents follow: read the logs, combine, disprove, write. A program compares every answer with the evidence and ten rules. A person decides about every finding.</desc>
+<defs><marker id="pipeline-tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#5c5c5c"/></marker></defs>
+<rect x="0" y="0" width="1000" height="396" rx="0" fill="#ffffff" stroke="none"/>
+<rect x="0" y="0" width="1000" height="164" rx="8" fill="#f8f8f6" stroke="none"/>
+<rect x="0" y="196" width="1000" height="200" rx="8" fill="#f8f8f6" stroke="none"/>
+<text x="14" y="26" font-size="13" fill="#5c5c5c" text-anchor="start" font-weight="bold">SCAN</text>
+<text x="14" y="222" font-size="13" fill="#5c5c5c" text-anchor="start" font-weight="bold">REVIEW</text>
+<rect x="14" y="46" width="134" height="88" rx="5" fill="#ececea" stroke="none" stroke-width="1.4"/>
+<text x="81.0" y="77.0" font-size="16" fill="#191919" text-anchor="middle" font-weight="bold">List of targets</text>
+<text x="81.0" y="96.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">addresses, ranges,</text>
+<text x="81.0" y="113.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">names, exclusions</text>
+<rect x="172" y="46" width="134" height="88" rx="5" fill="#1f2a44" stroke="#1f2a44" stroke-width="1.4"/>
+<text x="239.0" y="77.0" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">Confirmation</text>
+<text x="239.0" y="96.0" font-size="13.5" fill="#d5dbe8" text-anchor="middle">a person agrees to</text>
+<text x="239.0" y="113.0" font-size="13.5" fill="#d5dbe8" text-anchor="middle">the complete list</text>
+<rect x="330" y="46" width="186" height="88" rx="5" fill="#ffffff" stroke="#4a4a4a" stroke-width="1.4"/>
+<text x="423.0" y="77.0" font-size="16" fill="#191919" text-anchor="middle" font-weight="bold">Nine scanners</text>
+<text x="423.0" y="96.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">in one container,</text>
+<text x="423.0" y="113.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">with fixed versions</text>
+<rect x="540" y="46" width="130" height="88" rx="5" fill="#ececea" stroke="none" stroke-width="1.4"/>
+<text x="605.0" y="77.0" font-size="16" fill="#191919" text-anchor="middle" font-weight="bold">Raw output</text>
+<text x="605.0" y="96.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">saved first,</text>
+<text x="605.0" y="113.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">with digests</text>
+<rect x="694" y="46" width="126" height="88" rx="5" fill="#ffffff" stroke="#4a4a4a" stroke-width="1.4"/>
+<text x="757.0" y="77.0" font-size="16" fill="#191919" text-anchor="middle" font-weight="bold">Judging</text>
+<text x="757.0" y="96.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">one of six states</text>
+<text x="757.0" y="113.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">for every check</text>
+<path d="M148 90 L170 90" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<path d="M306 90 L328 90" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<path d="M516 90 L538 90" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<path d="M670 90 L692 90" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<path d="M820 90 L842 90" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<rect x="844" y="40" width="142" height="46" rx="5" fill="#ececea" stroke="none" stroke-width="1.4"/>
+<text x="915.0" y="59.0" font-size="16" fill="#191919" text-anchor="middle" font-weight="bold">File A</text>
+<text x="915.0" y="78.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">results</text>
+<rect x="844" y="94" width="142" height="46" rx="5" fill="#ececea" stroke="none" stroke-width="1.4"/>
+<text x="915.0" y="113.0" font-size="16" fill="#191919" text-anchor="middle" font-weight="bold">File B</text>
+<text x="915.0" y="132.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">all logs</text>
+<path d="M915 140 L915 180 L84 180 L84 234" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<rect x="14" y="236" width="140" height="86" rx="5" fill="#eef5fd" stroke="#257de0" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="84.0" y="266.0" font-size="16" fill="#191919" text-anchor="middle" font-weight="bold">1 Read the logs</text>
+<text x="84.0" y="285.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">what did the</text>
+<text x="84.0" y="302.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">scanners miss?</text>
+<rect x="176" y="236" width="140" height="86" rx="5" fill="#eef5fd" stroke="#257de0" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="246.0" y="266.0" font-size="16" fill="#191919" text-anchor="middle" font-weight="bold">2 Combine</text>
+<text x="246.0" y="285.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">groups, conflicts,</text>
+<text x="246.0" y="302.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">attack paths</text>
+<rect x="338" y="236" width="140" height="86" rx="5" fill="#eef5fd" stroke="#257de0" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="408.0" y="266.0" font-size="16" fill="#191919" text-anchor="middle" font-weight="bold">3 Disprove</text>
+<text x="408.0" y="285.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">each claim, without</text>
+<text x="408.0" y="302.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">others&#x27; opinions</text>
+<rect x="500" y="236" width="140" height="86" rx="5" fill="#eef5fd" stroke="#257de0" stroke-width="1.4" stroke-dasharray="5 3"/>
+<text x="570.0" y="266.0" font-size="16" fill="#191919" text-anchor="middle" font-weight="bold">4 Write</text>
+<text x="570.0" y="285.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">texts for confirmed</text>
+<text x="570.0" y="302.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">findings</text>
+<rect x="672" y="236" width="96" height="86" rx="5" fill="#ececea" stroke="none" stroke-width="1.4"/>
+<text x="720.0" y="266.0" font-size="16" fill="#191919" text-anchor="middle" font-weight="bold">Draft</text>
+<text x="720.0" y="285.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">report and</text>
+<text x="720.0" y="302.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">decisions</text>
+<rect x="790" y="236" width="96" height="86" rx="5" fill="#1f2a44" stroke="#1f2a44" stroke-width="1.4"/>
+<text x="838.0" y="266.0" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="bold">Decision</text>
+<text x="838.0" y="285.0" font-size="13.5" fill="#d5dbe8" text-anchor="middle">about every</text>
+<text x="838.0" y="302.0" font-size="13.5" fill="#d5dbe8" text-anchor="middle">finding</text>
+<rect x="908" y="236" width="80" height="86" rx="5" fill="#ececea" stroke="none" stroke-width="1.4"/>
+<text x="948.0" y="266.0" font-size="16" fill="#191919" text-anchor="middle" font-weight="bold">Report</text>
+<text x="948.0" y="285.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">bound to</text>
+<text x="948.0" y="302.0" font-size="13.5" fill="#5c5c5c" text-anchor="middle">the draft</text>
+<path d="M154 279 L174 279" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<path d="M316 279 L336 279" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<path d="M478 279 L498 279" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<path d="M640 279 L670 279" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<path d="M768 279 L788 279" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<path d="M886 279 L906 279" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<rect x="14" y="348" width="626" height="32" rx="5" fill="#ffffff" stroke="#4a4a4a" stroke-width="1.4"/>
+<text x="327" y="369" font-size="14" fill="#191919" text-anchor="middle">A program compares every answer with the evidence and with ten rules, or sends it back</text>
+<path d="M76 323 L76 346" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<path d="M92 347 L92 324" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<path d="M238 323 L238 346" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<path d="M254 347 L254 324" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<path d="M400 323 L400 346" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<path d="M416 347 L416 324" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<path d="M562 323 L562 346" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+<path d="M578 347 L578 324" fill="none" stroke="#5c5c5c" stroke-width="1.6" marker-end="url(#pipeline-tip)"/>
+</svg>

@@ -4,7 +4,8 @@ Tell the user the points that matter for their job. A check that did not run is 
 
 ## By design
 
-- **No login, no exploit, no denial of service, no password guessing.** So kudo does not see what is only visible after a login, such as shares of Windows or the settings of an SSH server.
+- **No lists of passwords and no denial of service.** kudo does not see what is only visible after a login, such as shares of Windows or the settings of an SSH server.
+- **Some checks use a known hole to see whether it is there.** They come from Nuclei. Of its 6,414 checks, 188 are marked as a way around a login, and about 600 try to read a file such as `/etc/passwd`. `CNVD-2023-72138` creates an administrator account on a LiveGBS server that has this hole. `CVE-2024-3272` and `qizhi-fortressaircraft-unauth` make the server run a harmless command. Five checks of services open a session with an empty or blank password. So the written permission of the owner has to cover attempts to use known holes. The report of version 0.2.5 still says "with checks that only read" and "Nobody tried a password, a login or an exploit." Both are wrong, so tell this to everybody who gets a report.
 - **No tests of web applications.** Injection, cross-site scripting, broken access control and logic errors need another kind of test.
 - **A version number is only a hint.** Vendors fix holes without a new version. Such a report stays an open question until the owner names the installed package. For the same reason, the checks for known vulnerabilities are never shown as complete.
 - **No new hosts.** kudo scans what is on the list. Other names that it comes across are reported, not scanned.
