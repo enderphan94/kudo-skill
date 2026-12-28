@@ -55,7 +55,9 @@ if [ "${KUDO_WITHOUT_DOCKER:-}" = 1 ]; then
 fi
 other=${review:+" This step also works without it, with KUDO_WITHOUT_DOCKER=1."}
 command -v docker > /dev/null || die "Docker is not installed.$other"
-system=$(docker info --format '{{.MemTotal}} {{.OperatingSystem}}' 2> /dev/null) || die "Docker is not running, or you may not use it.$other"
+# When nothing answers, some versions of Docker report no error here, but a system without a name
+system=$(docker info --format '{{.MemTotal}} {{.OperatingSystem}}' 2> /dev/null) || system=''
+case $system in *\ ?*) ;; *) die "Docker is not running, or you may not use it.$other" ;; esac
 memory=${system%% *} system=${system#* }
 
 # Build the image again if one of its files changed

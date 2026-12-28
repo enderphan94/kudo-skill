@@ -4,7 +4,7 @@ description: Scans infrastructure that its owner has authorised, and writes the 
 license: MIT
 compatibility: The scan needs Docker on Linux or macOS, about 5 GB of disk space, and network access to the targets. The review and the report of a finished scan also work without Docker, with Python 3.11 or later.
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
   source: https://github.com/enderphan94/kudo-skill
 allowed-tools: Bash("${CLAUDE_SKILL_DIR}/scripts/kudo" doctor) Bash("${CLAUDE_SKILL_DIR}/scripts/kudo" prepare *) Bash("${CLAUDE_SKILL_DIR}/scripts/kudo" report *)
 ---
@@ -44,7 +44,7 @@ If you still see a variable in that line, put in the full path of the folder tha
 
 **1. Get ready.** In Claude Code, look at your list of agents first. If `kudo-scan:kudo-log-reader` is not on it, this session is older than the skill, or the folder is not trusted. Then the guard and the lock on the agents' files are missing too. Ask the user to start a new session and to type the request again there. Go on without them only if the user decides that.
 
-Run `kudo doctor`. The first start builds the Docker image, which takes some minutes and about 1 GB, so say that first. If doctor says that the lists of known vulnerabilities are missing, ask whether you may load them with `kudo update` (about 4 GB, from the internet). Without them, the checks for outdated software stay open. If Docker is missing or not running, say so and stop: the scanners run only there.
+Run `kudo doctor`. The first start builds the Docker image, which takes some minutes and about 1 GB, so say that first. If doctor says that the lists of known vulnerabilities are missing, ask whether you may load them with `kudo update` (about 4 GB, from the internet). Without them, the checks for outdated software stay open. If Docker is missing or not running, say so and stop: the scanners run only there. Do not start it yourself, because that can start other containers of the user too.
 
 **2. Collect what kudo needs.** Take it from the request. Ask for everything that is missing in one message, with a suggestion for each:
 
