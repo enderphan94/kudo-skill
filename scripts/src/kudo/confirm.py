@@ -44,7 +44,8 @@ def zone() -> timezone:
 
 
 def code_of(content: bytes) -> str:
-    return f"C-{hashlib.sha256(content).hexdigest()[:8]}"
+    """128 bits, so that nobody who can write into the job finds another list with the same code in time."""
+    return f"C-{hashlib.sha256(content).hexdigest()[:32]}"
 
 
 def waiting(engagement: Engagement) -> Path:
@@ -142,8 +143,8 @@ def offer(
 def confirmed(text: str, command: str, folder: str) -> tuple[Engagement, dict]:
     """What a code stands for. It is still valid until somebody accepts it."""
     name, _, code = text.partition("/")
-    if not re.fullmatch(r"C-[0-9a-f]{8}", code):
-        raise InputError("Give the code after --confirm as kudo has shown it, such as LAB-01/C-7f3a2c91.")
+    if not re.fullmatch(r"C-[0-9a-f]{32}", code):
+        raise InputError("Give the code after --confirm as kudo has shown it: LAB-01/C- and 32 digits and letters.")
     engagement = Engagement(Path(folder), name)
     path = waiting(engagement) / f"{code}.json"
     if not path.is_file():
