@@ -60,6 +60,18 @@ def check_commands(run: Run) -> None:
                 raise InputError(f"{path} is missing, and the review needs it. {INCOMPLETE}")
 
 
+def check_tools(events: Iterable[dict]) -> None:
+    """The name of a tool becomes a part of file names. A scanner that was taken over can change File B, so only the
+    names that kudo itself gives may come from there. Any other name could lead to a file outside of the review."""
+    known = [tool.NAME for tool in TOOLS]
+    for event in events:
+        if (name := event.get("tool")) and name not in known:
+            raise InputError(
+                f"File B names a tool that kudo does not have: {json.dumps(name)[:80]}. Somebody has changed this file,"
+                " or a newer kudo has made it. kudo does not review it."
+            )
+
+
 class Evidence:
     def __init__(self, run: Run):
         self.run, self.folder = run, run.engagement.folder
@@ -75,6 +87,7 @@ class Evidence:
                     self.proofs[proof["evidence_id"]] = proof
                     self.repeated.setdefault(proof["evidence_id"], []).append(row)
         self.events = {row["event_id"]: row for _, _, row in rows(run.results / FILE_B)}
+        check_tools(self.events.values())
         self.issues = {row["issue_id"]: row for row in self.of("issue")}
         self.checks = {(row["check_id"], row["endpoint"]): row for row in self.of("check")}
         self.catalogue = load()

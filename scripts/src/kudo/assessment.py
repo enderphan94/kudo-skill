@@ -23,7 +23,7 @@ from pathlib import Path
 from kudo import __version__, packets
 from kudo.answers import CONFIRMED, OPEN, REJECTED, Rules, cves_in, read, score_of
 from kudo.evidence import FILE_B, Evidence
-from kudo.folders import make_private, write_private
+from kudo.folders import NAME, make_private, write_private
 from kudo.intake import InputError
 from kudo.logparts import code_of, parts_of, talks
 from kudo.run import clock, lines_of
@@ -59,6 +59,12 @@ class Assessment:
     def __init__(self, evidence: Evidence, folder: Path):
         self.evidence, self.folder, self.rules = evidence, folder, Rules(evidence)
         self.info = json.loads((folder / "assessment.json").read_text(encoding="utf-8"))
+        for name in self.info["parts"]:  # they become file names, and a prepared job can come from somebody else
+            if not NAME.fullmatch(name):
+                raise InputError(
+                    f"{folder.name} names a part that kudo does not make: {json.dumps(name)[:80]}. Somebody has changed"
+                    " this review. Start a new review: --new"
+                )
         self.tasks: list[Task] = []
         self.leads: dict[str, dict] = {}
         self.corrections: list[dict] = []
@@ -166,12 +172,13 @@ class Assessment:
 
     def unlimited(self) -> list[str]:
         """The answers of agents that did not read their brief under these limits. After a new question, only an agent
-        that has read the new one counts."""
+        that has read the new one counts. A file with a name that kudo never gives is no answer."""
         good = set()
         for _, word, file in self.reads():
             if "/briefs/" in file and word in ("read", "set aside"):  # a refused try changes nothing
                 (good.add if word == "read" else good.discard)(Path(file).stem)
-        return sorted(path.stem for path in (self.folder / "answers").glob("*.json") if path.stem not in good)
+        names = [path.stem for path in (self.folder / "answers").glob("*.json")]
+        return sorted(name for name in names if name not in good and NAME.fullmatch(name))
 
     # --- one step after the other
 

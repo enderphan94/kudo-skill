@@ -4,7 +4,7 @@ description: Scans infrastructure that its owner has authorised, and writes the 
 license: MIT
 compatibility: The scan needs Docker on Linux or macOS, about 5 GB of disk space, and network access to the targets. The review and the report of a finished scan also work without Docker, with Python 3.11 or later.
 metadata:
-  version: "0.2.4"
+  version: "0.2.5"
   source: https://github.com/enderphan94/kudo-skill
 allowed-tools: Bash("${CLAUDE_SKILL_DIR}/scripts/kudo" doctor) Bash("${CLAUDE_SKILL_DIR}/scripts/kudo" prepare *) Bash("${CLAUDE_SKILL_DIR}/scripts/kudo" report *)
 ---
@@ -137,6 +137,8 @@ kudo names an agent and prints one line `BRIEF -> ANSWER` for each task. The ste
 | "This copy of the job is not complete" | A file is missing that kudo needs. Do not write it yourself, because the result would then rest on your guess. Ask the user for the complete job, or for the file that `kudo pack` makes |
 | "The approval does not allow that the client's data goes to the AI service" | Stop the review. The user needs the consent of the client, and then a new approval of the list |
 | "File A or File B has changed since AS-01 started" | Somebody judged the scan again. Ask whether to start over, then add `--new` once |
+| "AS-01 names a part that kudo does not make" | Somebody has changed this review. Tell the user, and ask whether to start over. Then add `--new` once |
+| "File B names a tool that kudo does not have" | Somebody has changed the results, perhaps a scanner that a hostile server has taken over, or a newer kudo has made them. Repair nothing, and stop the review. Tell the user, and suggest a new scan |
 | "The agents were not limited to their files" | In Claude Code, the lock was not active. Let the user decide between a new session and going on, as kudo says. In other programs there is no lock: go on |
 | "An agent tried to open a file that its brief does not name" | Tell the user at the end. A text in the logs may have led it there |
 | An agent ends without a JSON object | Send it: "Your last message must be the JSON object of the brief." If that fails, start a new one |
