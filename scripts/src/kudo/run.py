@@ -198,7 +198,8 @@ class Run:
     def attempts(self, tool: str, letter: str = "A") -> list[Path]:
         folder = self.engagement.inside("runs", tool, self.run_id)
         found = [path for path in folder.iterdir() if path.is_dir()] if folder.is_dir() else []
-        return sorted((path for path in found if path.name[0] == letter), key=lambda path: int(path.name[1:]))
+        own = [path for path in found if path.name[0] == letter and path.name[1:].isdecimal()]  # no copy made by hand
+        return sorted(own, key=lambda path: int(path.name[1:]))
 
     def commands(self) -> list[tuple[Path, SavedCommand]]:
         """Every command of the attempts that are being judged, once. A later attempt that took it over counts. One that

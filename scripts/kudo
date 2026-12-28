@@ -133,6 +133,7 @@ case $command in approve | scan | recheck | judge | compare | prepare | report |
   usable "$folder"
   if [ -n "$name" ] && [ -d "$folder/$name" ]; then
     folder=$(full "$folder")
+    usable "$folder"                       # now with everything above it
     job=$folder/$name hosts=$folder/.hosts
     [ ! -L "$hosts" ] || die "$hosts is a link. kudo writes only into real folders."
     (umask 077 && mkdir -p "$hosts")
@@ -141,12 +142,27 @@ case $command in approve | scan | recheck | judge | compare | prepare | report |
     mark "$job/.gitignore" '*'
     mark "$job/.ignore" 'restricted/'
     mark "$hosts/.gitignore" '*'
+    # approve, scan and recheck speak with other computers. A tool that a hostile server has taken over could change a
+    # review of this job, or leave one behind that looks approved. So their container can write only where a scan writes.
+    # To close only the folder of the reviews is not enough: on a Mac, ASSESSMENTS is the same folder, and nothing is
+    # mounted at that name
+    case $command in
+      approve | scan | recheck)
+        for part in scope runs results; do
+          part=$job/$part
+          [ ! -L "$part" ] || die "$part is a link. kudo writes only into real folders."
+          (umask 077 && mkdir -p "$part") || die "$part cannot be created."
+          set -- --mount "type=bind,src=$part,dst=$part" "$@"
+        done
+        set -- --mount "type=bind,src=$job,dst=$job,readonly" "$@" ;;
+      *) set -- --mount "type=bind,src=$job,dst=$job" "$@" ;;
+    esac
     # A file for the names of the targets, so that every tool uses the approved addresses. Old ones go after a day. It is
     # outside of the job, because a container that has been broken into could replace it there with a link
     find "$folder" -maxdepth 1 -type f -name '.hosts-*' -mtime +1 -exec rm -f {} + 2> /dev/null || true
     find "$hosts" -maxdepth 1 -type f ! -name .gitignore -mtime +1 -exec rm -f {} + 2> /dev/null || true
     pinned=$(mktemp "$hosts/XXXXXXXXXX") && cat /etc/hosts > "$pinned" || die "$hosts cannot be written."
-    set -- --mount "type=bind,src=$job,dst=$job" --mount "type=bind,src=$pinned,dst=/etc/hosts" "$@"
+    set -- --mount "type=bind,src=$pinned,dst=/etc/hosts" "$@"
   fi ;;
 esac
 

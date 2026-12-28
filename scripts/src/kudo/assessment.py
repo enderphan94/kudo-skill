@@ -11,6 +11,7 @@ import hashlib
 import io
 import json
 import os
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -77,7 +78,8 @@ class Assessment:
         """The last review of this run, or a new one if there is none or if File A was judged again since then."""
         engagement = evidence.run.engagement
         root = engagement.inside("assessments")
-        names = sorted(path.name for path in root.iterdir() if path.is_dir()) if root.is_dir() else []
+        names = [path.name for path in root.iterdir() if path.is_dir()] if root.is_dir() else []
+        names.sort(key=lambda name: (number_of(name), name))  # in the alphabet, AS-99 would come after AS-100
         inputs = {name: digest(evidence.run.results / name) for name in (FILE_A[0], FILE_B)}
         for name in reversed(names):
             info = info_of(root / name)  # empty for a folder that was not finished
@@ -88,7 +90,7 @@ class Assessment:
         file_a = (evidence.run.results / FILE_A[0]).read_text(encoding="utf-8")
         parts, cut = parts_of(evidence.events.values(), evidence.ended(), file_a)
         make_private(root)
-        number = max([int(name[3:]) for name in names if name[3:].isdigit()], default=0) + 1
+        number = max(map(number_of, names), default=0) + 1
         while True:  # another review of this client can start in the same moment
             folder = engagement.inside("assessments", f"AS-{number:02}")
             try:
@@ -487,6 +489,12 @@ class Assessment:
                 text = f"It was left to {issue}, and that report was disproved. {one['reason']}"
                 found.append((name, self.leads[name], text))
         return found
+
+
+def number_of(name: str) -> int:
+    """100 for the review AS-100. A folder with another name, such as a copy made by hand, counts as the earliest."""
+    found = re.fullmatch(r"AS-([0-9]+)", name)
+    return int(found[1]) if found else 0
 
 
 def info_of(folder: Path) -> dict:

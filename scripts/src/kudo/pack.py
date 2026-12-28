@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from kudo.attempts import files_of
+from kudo.attempts import FINDER, files_of
 from kudo.command import FOLDER
 from kudo.evidence import COMPARED, ENDS, end_of
 from kudo.intake import InputError
@@ -50,7 +50,7 @@ def contents(run: Run, base: Path) -> Iterator[tuple[Path, bytes]]:
     approval = run.engagement.scope(run.approval.scope_revision) / "approval.json"
     yield approval, approval.read_bytes()
     for path in sorted(run.results.iterdir()):
-        if path.is_file() and path.name != ".lock":
+        if path.is_file() and path.name not in (".lock", FINDER):
             yield path, path.read_bytes()
     settings = replace(run.settings, zone_files={}, company_ca="")
     yield run.results / "restricted" / "settings.json", json.dumps(asdict(settings), indent=1).encode()

@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol
 
-from kudo.attempts import changed_files, next_run
+from kudo.attempts import changed_files, next_run, order_of
 from kudo.controls import load
 from kudo.facts import Facts
 from kudo.folders import write_private
@@ -144,7 +144,7 @@ def judge_again(name: str, folder: str, say: Callable[[str], None]) -> int:
 def compare_runs(old: str, new: str, folder: str, say: Callable[[str], None]) -> int:
     """After a retest: what became of the issues of an earlier run."""
     earlier, later = (open_run(name, folder, Stop(), say, None)[0] for name in (old, new))
-    if earlier.engagement != later.engagement or earlier.run_id >= later.run_id:
+    if earlier.engagement != later.engagement or order_of(earlier.run_id) >= order_of(later.run_id):
         raise InputError("Give two different runs of one engagement, the earlier one first.")
     records = [saved_records(run.results) for run in (earlier, later)]
     if records[0][0]["viewpoint"] != records[1][0]["viewpoint"]:

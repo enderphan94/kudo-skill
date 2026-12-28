@@ -95,8 +95,9 @@ RUN for name in nmap:/opt/nmap/bin/nmap testssl.sh:/opt/testssl/testssl.sh bbot:
  # BBOT wants to install compilers and archive programs, unless it finds this mark. The modules in use need none of them
  && /opt/bbot/bin/python -I -c 'import mmh3, orjson; from bbot.core.helpers.depsinstaller.installer import DepsInstaller as D; print(mmh3.hash(orjson.dumps(D.CORE_DEPS, option=orjson.OPT_SORT_KEYS)))' \
       > /opt/bbot/installed-mark && grep -qE '^-?[0-9]+$' /opt/bbot/installed-mark
+# 755, because kudo is not root here. After umask 077, only the owner could read what somebody has cloned
 COPY --chmod=755 docker/no-write-requests.sh /usr/local/bin/no-write-requests
-COPY config /opt/kudo/config/
+COPY --chmod=755 config /opt/kudo/config/
 # The list of checks that the safe profile selects is made once, and the build stops if it is not the reviewed one.
 RUN export HOME=/tmp/build XDG_CONFIG_HOME=/tmp/build && mkdir -p /tmp/build/nuclei && cp /opt/nuclei-templates/.nuclei-ignore /tmp/build/nuclei/ \
  && nuclei -duc -no-stdin -ud /opt/nuclei-templates -profile /opt/kudo/config/nuclei-readonly.yml -tl 2> /dev/null \
@@ -107,7 +108,7 @@ RUN export HOME=/tmp/build XDG_CONFIG_HOME=/tmp/build && mkdir -p /tmp/build/nuc
  && { xargs grep -lE '^ +tags:.*\bkev\b' < /opt/kudo/config/nuclei-selected.txt || true; } > /opt/kudo/config/nuclei-known-exploited.txt \
  && test "$(wc -l < /opt/kudo/config/nuclei-known-exploited.txt)" -eq 139 \
  && rm -rf /tmp/build
-COPY src /opt/kudo/src
+COPY --chmod=755 src /opt/kudo/src
 # kudo knows the meaning of every name that this Nmap can report. After an update of Nmap, new names need a place in names.py.
 # The list is Nmap's data and has Nmap's licence, so it is made here and not published with kudo
 RUN { awk '/^(soft)?match / { sub("^ssl/", "", $2); print $2 }' /opt/nmap/share/nmap/nmap-service-probes; \

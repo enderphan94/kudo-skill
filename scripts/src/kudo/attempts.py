@@ -12,13 +12,22 @@ from pathlib import Path
 
 from kudo.folders import Engagement, make_private, write_private
 
+FINDER = ".DS_Store"  # on a Mac, the Finder leaves this file in a folder that somebody opens. It belongs to no scan
+
 
 def next_run(engagement: Engagement, day: str) -> str:
     """R-20261228-01, and the next free number for every further run on that day."""
     folder = engagement.inside("runs")
-    names = [run.name for tool in folder.iterdir() for run in tool.iterdir()] if folder.is_dir() else []
+    tools = [path for path in folder.iterdir() if path.is_dir()] if folder.is_dir() else []
+    names = [run.name for tool in tools for run in tool.iterdir()]
     numbers = [int(found[1]) for name in names if (found := re.fullmatch(rf"R-{day}-(\d+)", name))]
     return f"R-{day}-{max(numbers, default=0) + 1:02}"
+
+
+def order_of(run_id: str) -> tuple[str, int]:
+    """The day of a run and its number on that day. In the alphabet, run 100 of a day would come before run 99."""
+    _, day, number = run_id.split("-")
+    return day, int(number)
 
 
 @dataclass
@@ -86,7 +95,8 @@ class Attempt:
 
 
 def files_of(folder: Path) -> list[Path]:
-    return sorted(path for part in ("restricted", "review") for path in (folder / part).rglob("*") if path.is_file())
+    found = (path for part in ("restricted", "review") for path in (folder / part).rglob("*"))
+    return sorted(path for path in found if path.is_file() and path.name != FINDER)
 
 
 def describe(path: Path, folder: Path) -> dict[str, object]:
@@ -103,6 +113,6 @@ def changed_files(folder: Path) -> list[str]:
         saved = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["artifacts"]
     except (OSError, ValueError, KeyError):
         return ["manifest.json"]
-    then = {entry["path"]: entry for entry in saved}
+    then = {entry["path"]: entry for entry in saved if Path(entry["path"]).name != FINDER}
     today = {entry["path"]: entry for entry in (describe(path, folder) for path in files_of(folder))}
     return sorted(path for path in then.keys() | today.keys() if then.get(path) != today.get(path))
