@@ -4,7 +4,7 @@ description: Scans infrastructure that its owner has authorised, and writes the 
 license: MIT
 compatibility: The scan needs Docker on Linux or macOS, about 5 GB of disk space, and network access to the targets. The review and the report of a finished scan also work without Docker, with Python 3.11 or later.
 metadata:
-  version: "0.2.5"
+  version: "0.2.6"
   source: https://github.com/enderphan94/kudo-skill
 allowed-tools: Bash("${CLAUDE_SKILL_DIR}/scripts/kudo" doctor) Bash("${CLAUDE_SKILL_DIR}/scripts/kudo" prepare *) Bash("${CLAUDE_SKILL_DIR}/scripts/kudo" report *)
 ---
@@ -36,7 +36,7 @@ If you still see a variable in that line, put in the full path of the folder tha
 | The targets in a file, after `-f` or in words | Step 1, with `-f FILE` |
 | A review of a finished scan, or to go on with one | Step 5 |
 | Another review of a scan that already has one | Step 5, and add `--new` the first time. The earlier review stays |
-| To go on with a scan that was stopped | Step 3, with `kudo scan --resume JOB/RUN` as the first command |
+| To go on with a scan that was stopped | Step 3, with `kudo scan --resume JOB/RUN` as the first command. If it was stopped with a version before 0.2.6, suggest a new scan instead, because its port scan can be incomplete and `--resume` does not repair that. `kudo_version` in the first line of its `file-a-results.jsonl` names the version |
 | To know what is left after a fix | Scan again under the same job name, then `kudo compare JOB/OLD JOB/NEW` |
 | One check again, new lists, or any other option | [references/commands.md](references/commands.md) |
 

@@ -38,6 +38,7 @@ SMB_SCRIPTS = "smb-protocols,smb2-security-mode"
 SMB_PORTS = (445, 139)
 PRINTERS = range(9100, 9108)  # a printer prints what it receives, so nothing is sent to these ports
 COMMON = ["-Pn", "-n", "-v", "--reason"]
+PRIVILEGED = {"NMAP_PRIVILEGED": "1"}  # without this word, Nmap asks for root as soon as it needs raw packets
 AGAIN = "again"  # the report about one port that is checked again
 REST = 60  # seconds without probes, so that the connection table of a firewall can empty
 MOST_OPEN = 1_000  # more open ports than that is a trap, or a firewall that answers for everybody
@@ -171,11 +172,17 @@ def collect(run: Run) -> None:
         networks = [network for network in run.scope.networks() if network.version == version]
         if networks and not run.stop.is_set():
             scan(run, attempt, version, networks)
-    run.finish(attempt, version_of(attempt.folder))
+    # A stop can come between two commands. Then none was cut off, but the next ones are missing
+    run.finish(attempt, version_of(attempt.folder), stopped=run.stop.is_set())
 
 
 def judge(run: Run, facts: object) -> None:
     """The checks for ports and services need the other tools too. They are in services.py."""
+
+
+def for_one(step: str, host: Host) -> str:
+    """The name of a command for one host. A number would belong to another host after a stop."""
+    return f"{step}-{host.address.replace(':', '_')}"
 
 
 def scan(run: Run, attempt: Attempt, version: int, networks: list) -> None:
@@ -194,7 +201,7 @@ def scan(run: Run, attempt: Attempt, version: int, networks: list) -> None:
             prefix + name,
             ["nmap", *family, *options, *left_out, "-oA", prefix + name],
             timeout,
-            env={"NMAP_PRIVILEGED": "1"},
+            env=PRIVILEGED,
             cwd=attempt.restricted,
         )
 
@@ -220,6 +227,10 @@ def scan(run: Run, attempt: Attempt, version: int, networks: list) -> None:
             attempt, [name for name in attempt.taken_over if name.startswith(tuple(prefix + x for x in later))]
         )
 
+    def has(step: str, host: Host) -> bool:
+        """Before a stop. The port scan is the same one, so this answer still counts."""
+        return prefix + for_one(step, host) in attempt.taken_over
+
     def ask_again(name: str, hosts: Iterable[Host]) -> None:
         """A host that has stopped answering looks like one with a firewall. So some ports are asked again, slowly."""
 
@@ -227,9 +238,10 @@ def scan(run: Run, attempt: Attempt, version: int, networks: list) -> None:
             numbers = {*host.some(("open",), 2), *host.some(("closed",), 3)}
             numbers |= {*host.some({kind for kind in host.counts["tcp"] if kind not in ANSWERS}, 25)}
             options = ["-sS", *COMMON, "--max-rate", "20", "-p", ",".join(map(str, sorted(numbers))), host.address]
-            nmap(f"{name}-{host.address.replace(':', '_')}", options, 300)
+            nmap(for_one(name, host), options, 300)
 
-        run.parallel(ask, [one for one in hosts if one.status["tcp"] == "assessed" and one.silent("tcp")], workers=8)
+        asked = [one for one in hosts if one.status["tcp"] == "assessed" and one.silent("tcp") and not has(name, one)]
+        run.parallel(ask, asked, workers=8)
 
     ask_again("tcp-control", read_reports(attempt.folder, prefix).values())
     ended = time.monotonic()
@@ -255,18 +267,20 @@ def scan(run: Run, attempt: Attempt, version: int, networks: list) -> None:
     nmap("snmp", ["-sU", *COMMON, "-p", "161", "--script", "snmp-info", "--data", SNMP, *targets], 600 + 10 * hosts)
 
     found = read_reports(attempt.folder, prefix)
-    lost = [host for host in found.values() if host.lost or host.blocked]
-    if lost:
+    lost = {host.address for host in found.values() if host.lost or host.blocked or has("tcp-recheck", host)}
+    waiting = [host for host in found.values() if host.address in lost and not has("tcp-recheck", host)]
+    if waiting:
         run.pause(REST - (time.monotonic() - ended), "the target may have dropped probes", NAME)
-    for number, host in enumerate(lost, start=1):
+    for host in waiting:
         again = filtered_ports(attempt, prefix, host)
         nmap(
-            f"tcp-recheck-{number}",
+            for_one("tcp-recheck", host),
             ["-sS", *COMMON, "--max-rate", "200", "-p", again, host.address],
             900 + ports / 200 * 10,
         )
     if lost:
-        ask_again("tcp-control2", [host for host in read_reports(attempt.folder, prefix).values() if host in lost])
+        hosts_now = read_reports(attempt.folder, prefix).values()
+        ask_again("tcp-control2", [host for host in hosts_now if host.address in lost])
         ended = time.monotonic()
 
     found = read_reports(attempt.folder, prefix)
@@ -321,7 +335,7 @@ def check_again(run: Run) -> Host:
     if place.transport == "tcp" and place.port in PRINTERS:
         options = ["-sS"]
     argv = ["nmap", *family, *options, *COMMON, "-p", str(place.port), place.address, "-oA", AGAIN]
-    run.command(attempt, AGAIN, argv, 900, env={"NMAP_PRIVILEGED": "1"}, cwd=attempt.restricted)
+    run.command(attempt, AGAIN, argv, 900, env=PRIVILEGED, cwd=attempt.restricted)
     run.finish(attempt, version_of(attempt.folder))
     host = Host(place.address, attempt.folder)
     for element in hosts_in(attempt.restricted / f"{AGAIN}.xml"):

@@ -46,6 +46,15 @@ The folder has to be called `kudo-scan`. The first start builds the Docker image
 
 To update the skill, run `git pull` in its folder. To remove it, delete the folder, and in Docker the image `kudo` and the volume `kudo-cache`.
 
+**Results of version 0.2.5 or older.** Scan again in these two cases, because the port scan can be incomplete, and `--resume` does not repair it:
+
+- You had stopped the scan, even if you have already continued it. Services, versions and their issues can be missing.
+- This command lists the scan. Some of its hosts had lost probes and were asked again slowly. If such a host shut the scanner out at that moment, checks can say "assessed without issue" although some ports never answered.
+
+```bash
+grep -l tcp-recheck engagements/*/results/*/file-b-logs.jsonl
+```
+
 ## Your report
 
 Everything is in `engagements/JOB/`, in the folder in which you work. Git ignores the job, so `git clean -x` would delete it. The report is `assessments/AS-01/report.md` in it.

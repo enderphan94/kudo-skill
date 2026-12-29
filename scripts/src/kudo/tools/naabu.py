@@ -54,7 +54,8 @@ def collect(run: Run) -> None:
         ]
         run.command(attempt, f"naabu-{address}", argv, LIMIT, about=about, cwd=attempt.restricted)
         argv = ["nmap", "-sS", *nmap.COMMON, "-p", listed, address, "-oA", f"nmap-{address}"]
-        run.command(attempt, f"nmap-{address}", argv, LIMIT, about=about, cwd=attempt.restricted)
+        env = nmap.PRIVILEGED
+        run.command(attempt, f"nmap-{address}", argv, LIMIT, about=about, env=env, cwd=attempt.restricted)
     run.finish(attempt, VERSION)
 
 
