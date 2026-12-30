@@ -39,6 +39,7 @@ The start command shows people the same list, and asks them to type the name of 
 | `--company-ca FILE` | Certificates of the client's own authority, in PEM format, so that its certificates count as trusted |
 | `--zone-export FILE` | A zone file from the client, named after its domain: `example.org.zone`. kudo compares it with what the name servers say. Can be repeated |
 | `--quick` | 20 important TCP ports instead of all 65,535. Good for a first look, but services on other ports stay unseen |
+| `--no-login` | No login tries, not even with an empty password, for clients that forbid every login. It leaves out 44 checks of Nuclei and three scripts of Nmap. Then nobody knows whether PostgreSQL, LDAP, Windows shares and similar services let everybody in, and the results say so |
 | `--names-checked` | The user has checked the addresses of the names, although this network answers DNS questions itself |
 | `--folder FOLDER` | Another folder than `engagements` for all jobs. The guard in Claude Code protects less there |
 

@@ -34,6 +34,7 @@ SCRIPTS = (
     "nfs-showmount,rpcinfo,ntp-info,dns-recursion,ipmi-version,telnet-encryption,ldap-rootdse,rsync-list-modules,"
     "iscsi-info,amqp-info,epmd-info"
 )
+SESSIONS = {"iscsi-info", "ldap-rootdse", "rdp-ntlm-info"}  # they log in without a password, or begin to
 SMB_SCRIPTS = "smb-protocols,smb2-security-mode"
 SMB_PORTS = (445, 139)
 PRINTERS = range(9100, 9108)  # a printer prints what it receives, so nothing is sent to these ports
@@ -305,7 +306,7 @@ def scan(run: Run, attempt: Attempt, version: int, networks: list) -> None:
             "--script-timeout",
             "2m",
             "--script",
-            SCRIPTS,
+            scripts(run),
             "-iL",
             f"{prefix}open-hosts.txt",
         ],
@@ -324,12 +325,16 @@ def scan(run: Run, attempt: Attempt, version: int, networks: list) -> None:
         )
 
 
+def scripts(run: Run) -> str:
+    return ",".join(one for one in SCRIPTS.split(",") if not (run.settings.no_login and one in SESSIONS))
+
+
 def check_again(run: Run) -> Host:
     """One port, with everything that the service scan asks. A printer port is only looked at."""
     place, attempt = run.only, run.attempt(NAME)
     family = ["-6"] if ":" in place.address else []
     options = ["-sU", "-sV", "--version-intensity", "0"] if place.transport == "udp" else ["-sS", "-sV"]
-    options += ["--script-timeout", "2m", "--script", SCRIPTS]
+    options += ["--script-timeout", "2m", "--script", scripts(run)]
     if place.transport == "udp" and place.port == 161:  # a normal probe would send the password "public"
         options = ["-sU", "--script", "snmp-info", "--data", SNMP]
     if place.transport == "tcp" and place.port in PRINTERS:

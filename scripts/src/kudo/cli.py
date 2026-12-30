@@ -62,6 +62,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="a zone file from the client, named after its domain: example.org.zone. Can be repeated",
     )
     start.add_argument("--quick", action="store_true", help="20 important TCP ports instead of all 65,535")
+    start.add_argument("--no-login", action="store_true", help="no login tries, not even with an empty password")
     start.add_argument("--resume", help="continue a run that was stopped or failed, such as LAB-01/R-20261228-01")
     again = commands.add_parser(
         "judge", help="judge the saved files of a run again, and scan nothing", allow_abbrev=False
@@ -131,7 +132,7 @@ def zone_file(path: str) -> tuple[str, str]:
 
 def settings_of(args: argparse.Namespace) -> Settings:
     """What the engineer chose for the scan, with the text of every file, so that it cannot change any more."""
-    settings = Settings(quick=args.quick, network=network())
+    settings = Settings(quick=args.quick, network=network(), no_login=args.no_login)
     if args.approved_ports:
         settings.approved_ports = decode(read_path(args.approved_ports))
         ApprovedPorts.read(settings.approved_ports)

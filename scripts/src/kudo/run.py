@@ -37,12 +37,16 @@ class Settings:
     zone_files: dict[str, str] = field(default_factory=dict)  # domain: text of its zone export
     company_ca: str = ""  # certificates of the client's own authority, PEM
     network: str | None = None  # of Docker, "" for the ordinary one. None: an earlier version has not saved it
+    # Some clients forbid every login, also one with an empty password. None: an earlier version ran this scan. It had
+    # no such choice, and its list had checks that change something on a server with a certain hole
+    no_login: bool | None = None
 
     def describe(self) -> list[str]:
         """Everything that differs from an ordinary scan, for the user who has to say yes to it."""
         ports = [line for line in (self.approved_ports or "").splitlines() if line.strip()]
         return [
             *(["only 20 important TCP ports (--quick)"] if self.quick else []),
+            *(["no login tries, not even with an empty password (--no-login)"] if self.no_login else []),
             *([f"{len(ports)} approved port{'' if len(ports) == 1 else 's'} from the client's list"] if ports else []),
             *(f"zone export of {shown(domain)}" for domain in self.zone_files),
             *(["certificates of the client's own authority"] if self.company_ca else []),

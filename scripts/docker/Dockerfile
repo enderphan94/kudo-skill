@@ -20,6 +20,11 @@ RUN fetch https://nmap.org/dist/nmap-7.993.tar.bz2 \
 RUN sed -i -E 's/pcall\(Response\.([A-Za-z]+)\.parse\(data\)\)/pcall(Response.\1.parse, data)/' /opt/nmap/share/nmap/nselib/rdp.lua \
  && [ "$(grep -c 'pcall(Response.[A-Za-z]*.parse, data)' /opt/nmap/share/nmap/nselib/rdp.lua)" = 2 ]
 
+# One question about the version logs in to an Informix database as nmap, with the password nmap. No tool tries a password
+RUN sed -i '/^Probe TCP informix /,/^#*NEXT PROBE#*$/d' /opt/nmap/share/nmap/nmap-service-probes \
+ && ! grep -q informix /opt/nmap/share/nmap/nmap-service-probes \
+ && [ "$(grep -c '^Probe ' /opt/nmap/share/nmap/nmap-service-probes)" = 187 ]
+
 FROM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS nerva
 COPY --chmod=755 docker/fetch.sh /usr/local/bin/fetch
 RUN fetch --git praetorian-inc/nerva v1.94.8 310a1a02d51040d4093e4627fd7b336d371572c7 /build
@@ -97,23 +102,28 @@ RUN for name in nmap:/opt/nmap/bin/nmap testssl.sh:/opt/testssl/testssl.sh bbot:
       > /opt/bbot/installed-mark && grep -qE '^-?[0-9]+$' /opt/bbot/installed-mark
 # 755, because kudo is not root here. After umask 077, only the owner could read what somebody has cloned
 COPY --chmod=755 docker/no-write-requests.sh /usr/local/bin/no-write-requests
+COPY --chmod=755 docker/unread-checks.py /usr/local/bin/unread-checks
 COPY --chmod=755 config /opt/kudo/config/
 # The list of checks that the safe profile selects is made once, and the build stops if it is not the reviewed one.
 RUN export HOME=/tmp/build XDG_CONFIG_HOME=/tmp/build && mkdir -p /tmp/build/nuclei && cp /opt/nuclei-templates/.nuclei-ignore /tmp/build/nuclei/ \
  && nuclei -duc -no-stdin -ud /opt/nuclei-templates -profile /opt/kudo/config/nuclei-readonly.yml -tl 2> /dev/null \
       | grep '\.yaml$' | sed 's#^[^/]#/opt/nuclei-templates/&#' | sort > /opt/kudo/config/nuclei-selected.txt \
- && echo '14e3d5c7acd3cc685222ccdd921a1ddfe8500d017f755994a1593b5ef771b24b  /opt/kudo/config/nuclei-selected.txt' | sha256sum -c - \
+ && echo '244347d6dd12f08e9f51b31e3551f90b4b69da135209c298cc5a5f3ea7e5c0e3  /opt/kudo/config/nuclei-selected.txt' | sha256sum -c - \
  && no-write-requests /opt/kudo/config/nuclei-selected.txt \
+ # Whatever can do more than fetch a page or a file needs somebody who has read it. The Python of BadDNS can read YAML
+ && /opt/baddns/bin/python -I /usr/local/bin/unread-checks /opt/kudo/config/nuclei-selected.txt /opt/kudo/config/nuclei-read.txt /opt/kudo/config/nuclei-logins.txt \
+ # Nuclei says nothing about a wrong path in the list of the login checks, and then the login would be tried
+ && test -z "$(sed 's#^#/opt/nuclei-templates/#' /opt/kudo/config/nuclei-logins.txt | sort | comm -23 - /opt/kudo/config/nuclei-selected.txt)" \
  # grep ends with an error for a batch of files without a match, so the number of files is what counts
  && { xargs grep -lE '^ +tags:.*\bkev\b' < /opt/kudo/config/nuclei-selected.txt || true; } > /opt/kudo/config/nuclei-known-exploited.txt \
- && test "$(wc -l < /opt/kudo/config/nuclei-known-exploited.txt)" -eq 139 \
+ && test "$(wc -l < /opt/kudo/config/nuclei-known-exploited.txt)" -eq 104 \
  && rm -rf /tmp/build
 COPY --chmod=755 src /opt/kudo/src
 # kudo knows the meaning of every name that this Nmap can report. After an update of Nmap, new names need a place in names.py.
 # The list is Nmap's data and has Nmap's licence, so it is made here and not published with kudo
 RUN { awk '/^(soft)?match / { sub("^ssl/", "", $2); print $2 }' /opt/nmap/share/nmap/nmap-service-probes; \
       awk '!/^#/ && NF { print $1 }' /opt/nmap/share/nmap/nmap-rpc; } | LC_ALL=C sort -u > /opt/kudo/src/kudo/names.txt \
- && echo '5f4f30ceb21e62679a9e189d21df8fb1e877a511d2b446ca4f32580a6223fb77  /opt/kudo/src/kudo/names.txt' | sha256sum -c -
+ && echo '4aae87dfe7aa233371cf43b7e8a3be9c4f5d2b370202b19d2e81786afa80346c  /opt/kudo/src/kudo/names.txt' | sha256sum -c -
 ENV PATH=/usr/local/bin:/usr/bin:/bin HOME=/home/kudo PYTHONPATH=/opt/kudo/src PYTHONSAFEPATH=1 PYTHONDONTWRITEBYTECODE=1 \
     NMAP_PRIVILEGED=1 TZ=UTC LANG=C.UTF-8
 ENTRYPOINT ["/opt/kudo/bin/python", "-m", "kudo.cli"]

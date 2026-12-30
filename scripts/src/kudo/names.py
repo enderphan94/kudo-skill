@@ -34,7 +34,7 @@ STARTTLS = {
 DATABASES = set(
     "4d-server activemq adabas adabas-d amqp apachemq ca-mq cassandra cassandra-native clickhouse couchbase-tap "
     "couchdb datamaxdb db2 drda elasticsearch fastobjects-db filemaker-xdbc firebird greenplum h2 hadoop-ipc "
-    "hazelcast hbase ibm-db2 ibm-mqseries influxdb informix intersys-cache java-message-service jdbc kafka kdb "
+    "hazelcast hbase ibm-db2 ibm-mqseries influxdb intersys-cache java-message-service jdbc kafka kdb "
     "kumo-server mapreduce maxdb memcache memcached minisql monetdb mongod mongodb mqtt ms-sql-m ms-sql-s mssql mysql "
     "mysqlx nats ndb_mgmd nutcracker oracle oracle-db-rmi oracle-tns oracledb pgbouncer pgpool postgresql progress "
     "psql psql-btrieve redis redissentinel rethinkdb-client rethinkdb-intracluster riak-pbc rtrdb sand-db saphdb "

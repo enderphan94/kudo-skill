@@ -208,7 +208,7 @@ def judge(run: Run) -> Results:
             run.log.add("note", f"kudo could not judge this step: {error!r}", level="error", tool=tool.NAME)
             results.tool(tool.NAME, "", "incomplete", f"kudo could not judge this step: {error!r}")
     approved = ApprovedPorts.read(run.settings.approved_ports) if run.settings.approved_ports is not None else None
-    judge_services(results, facts.hosts, approved, facts.tls, facts.labels)
+    judge_services(results, facts.hosts, approved, facts.tls, facts.labels, run.settings.no_login)
     expect(run, facts)
     for address, host in facts.hosts.items():
         if host.status["tcp"] != "missing":

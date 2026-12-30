@@ -373,9 +373,11 @@ class Report:
             if numbers["percent"] is not None and numbers["percent"] < 100
         ]
         when = f"from {plain(about['started'])} to {plain(about['ended'])}"
+        older = self.evidence.run.settings.no_login is None
+        harmless = "" if older else ", with checks that were chosen because they change nothing"
         text = (
             f"The systems of {plain(about['engagement'])} were tested {when} from the {plain(about['viewpoint'])}"
-            f" viewpoint, with checks that only read. **Confirmed findings: {len(self.findings)} ({counted}).** They"
+            f" viewpoint{harmless}. **Confirmed findings: {len(self.findings)} ({counted}).** They"
             f" affect {places} system{'' if places == 1 else 's'} or names. Reports that still need evidence from the"
             f" owner: {waiting}. Clues in the logs that nobody could settle: {clues}. Section 6 has both."
         )
@@ -417,6 +419,20 @@ class Report:
             for family, found in states.items()
         }
 
+    def tried(self) -> str:
+        """How far the tools went. It has to be true for the scan of this report, also if an earlier version ran it."""
+        login = {
+            True: "No login was tried, not even with an empty password. To recognise a service, the scanners greeted"
+            " it, which for LDAP, MQTT and a few other protocols is a connection without a name.",
+            False: "Some services were asked whether they let everybody in, without a password or as a guest.",
+            None: "This scan ran with an older list of checks. A few of them log in through a hole, or can change"
+            " something on a server that has exactly their hole.",
+        }
+        return (
+            "No tool went through a list of passwords or ran a load test. Some checks use a known hole to see whether"
+            f" it is there, for example to read a harmless file. {login[self.evidence.run.settings.no_login]}"
+        )
+
     def method(self) -> list[str]:
         about, corrected = self.evidence.about, self.review.corrections
         versions = ", ".join(f"{tool} {version}" for tool, version in about["tool_versions"].items())
@@ -431,8 +447,7 @@ class Report:
             )
         parts = [
             "## 3. Method and coverage",
-            f"kudo {plain(about['kudo_version'])} ran these tools: {plain(versions, 600)}. Nobody tried a password, a"
-            " login or an exploit.",
+            f"kudo {plain(about['kudo_version'])} ran these tools: {plain(versions, 600)}. {self.tried()}",
             f"An AI{f' ({models})' if models else ''} then read the logs, combined the issues and wrote the texts."
             f"{second} An engineer approves every finding, and every report that was rejected.",
             "Complete means that a check got its full answer, with or without an issue. A gap says nothing about a"

@@ -15,7 +15,7 @@ from kudo.lookup import Providers, Resolver, dns_state
 from kudo.tools import versions
 
 SELECTED = Path("/opt/kudo/config/nuclei-selected.txt")
-REVIEWED = 6_414  # checks of the safe Nuclei profile with templates 10.5.4
+REVIEWED = 6_035  # checks of the safe Nuclei profile with templates 10.5.4
 LOGIN_CHECKS = re.compile(r"\b(?:ssh|ldap|smpp|clickhouse|sccp|neo4j)\b", re.I)
 RAW_PACKETS = ("nmap", "-sS", "-n", "-Pn", "-p", "1", "127.0.0.1")
 

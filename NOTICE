@@ -28,4 +28,5 @@ when it builds the Docker image, in fixed versions and with checksums:
 The build changes some of them on your machine, so that they stay inside of the
 approved scope: Nerva keeps only checks that do not log in, BadDNS follows no
 redirect and requests only the approved website, checks of Nuclei stay on their
-host, and one script of Nmap gets an official fix.
+host, and one script of Nmap gets an official fix. One question of Nmap's version
+detection is taken out, because it tries a password.

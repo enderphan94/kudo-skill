@@ -26,6 +26,9 @@ NEEDS = ("nmap", "nerva")  # if one of these steps finds something new, this one
 VERSION = "3.11.1"
 TEMPLATES = Path("/opt/nuclei-templates")
 PROFILE = "/opt/kudo/config/nuclei-readonly.yml"
+# The checks that try a login without a password, as a guest or with an invented name, or that begin a session, such as
+# all checks for SSH. The image makes sure that each of them exists, because Nuclei says nothing about a wrong path
+LOGINS = "/opt/kudo/config/nuclei-logins.txt"
 KNOWN = Path("/opt/kudo/config/nuclei-known-exploited.txt")  # checks for holes that attackers use. The log has no tags
 SITE_LIMIT, SERVICE_LIMIT, PORT_LIMIT = 3_600, 3_600, 600  # seconds
 BLOCKED = ("202", "403", "405", "406", "418", "429", "503")  # how firewalls refuse. 202 is a question for the browser
@@ -135,7 +138,7 @@ def status_of(run: Run, attempt: Attempt, name: str, url: str, about: dict[str, 
     return text_of(result.stdout).strip()[:3] or "000"
 
 
-def base(attempt: Attempt) -> list[str]:
+def base(no_login: bool) -> list[str]:
     return [
         "nuclei",
         "-duc",
@@ -162,6 +165,7 @@ def base(attempt: Attempt) -> list[str]:
         "-jsonl",
         "-rss",
         str(LONGEST_ANSWER),
+        *(["-et", LOGINS] if no_login else []),
     ]
 
 
@@ -178,7 +182,7 @@ def starter(run: Run, attempt: Attempt) -> Callable[[str, list[str], float, dict
     attempt.write("exclude.txt", "".join(f"{network}\n" for network in exclusions(run.scope)))
 
     def nuclei(name: str, options: list[str], limit: float, about: dict[str, str]) -> None:
-        argv = [*base(attempt), *options, "-o", f"{name}.jsonl", "-tlog", f"{name}.trace"]
+        argv = [*base(run.settings.no_login), *options, "-o", f"{name}.jsonl", "-tlog", f"{name}.trace"]
         # Nuclei takes the first address of a name, so each run gets a hosts file with the one that it is meant to test
         hosts_file = attempt.write(f"{name}.hosts", run.hosts_for(about.get("name", ""), about.get("address", "")))
         more = {**env, "HOSTS_PATH": str(hosts_file.absolute())}

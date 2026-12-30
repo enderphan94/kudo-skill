@@ -1,7 +1,9 @@
 # Default nuclei profile: detection only. Checked against nuclei-templates v10.5.4.
-# It drops templates that change something, run a command, send an exploit payload, log in, or involve a third party.
-# New templates of those kinds stay out until their ID is added to the reviewed list at the end.
-# Review the selected checks again after every template update.
+# It drops templates that change something, run something, get in as somebody else, could overload a server, or involve a
+# third party. Neither the tags nor the kind of request show that: a plain GET can wipe a database. So docker/unread-checks.py
+# looks at what is really sent, and everything that can do more than fetch a page or a file has to be in nuclei-read.txt,
+# with a fingerprint, as a sign that somebody has read it. The build of the image stops otherwise.
+# nuclei-logins.txt holds the checks that --no-login leaves out.
 severity: [critical, high, medium, low, info, unknown]
 type: [http, tcp, ssl, javascript, dns]
 # application testing, brute force, credential guessing, DoS ('instrusive' is a typo that exists upstream)
@@ -68,10 +70,90 @@ exclude-id: [
   cisco-cloudcenter-suite-log4j-rce, cisco-implant-detect, cisco-vmanage-log4j-rce, csrf-guard-detect,
   jupyter-notebook-rce, laravel-debug-infoleak, pega-log4j-rce, slack-bot-token, slack-user-token,
   smartbi-deserialization, topsec-topapplb-auth-bypass, tp-link-wr840n-auth-bypass, vmware-hcx-log4j-rce,
-  vmware-nsx-log4j-rce, xenmobile-server-log4j-rce, yonyou-u8-crm-lfi
+  vmware-nsx-log4j-rce, xenmobile-server-log4j-rce, yonyou-u8-crm-lfi,
+  # changes, deletes, creates or starts something on the server, or could do so (read on 30 December 2026)
+  CVE-2010-2018, CVE-2012-0896, CVE-2012-3152, CVE-2014-5258, CVE-2014-9119, CVE-2015-2794, CVE-2015-4694,
+  CVE-2015-5471, CVE-2016-7552, CVE-2016-10956, CVE-2017-7615, CVE-2018-8770, CVE-2018-9118, CVE-2018-12031,
+  CVE-2018-16716, CVE-2019-17382, CVE-2019-18665, CVE-2020-4427, CVE-2020-11455, CVE-2020-12127,
+  CVE-2020-27191, CVE-2020-27866, CVE-2020-36333, CVE-2021-30116, CVE-2021-38147, CVE-2021-41097,
+  CVE-2022-2551, CVE-2022-23134, CVE-2022-24900, CVE-2022-25226, CVE-2022-26271, CVE-2022-27593,
+  CVE-2022-31260, CVE-2022-31847, CVE-2022-32429, CVE-2022-34049, CVE-2022-34576, CVE-2022-37299,
+  CVE-2022-44356, CVE-2022-47075, CVE-2022-48164, CVE-2022-48165, CVE-2022-48166, CVE-2023-5991,
+  CVE-2023-7335, CVE-2023-36144, CVE-2024-5910, CVE-2024-6555, CVE-2024-7714, CVE-2024-9935, CVE-2024-9989,
+  CVE-2024-12209, CVE-2024-36117, CVE-2024-38473, CVE-2024-43919, CVE-2024-50340, CVE-2024-51739,
+  CVE-2025-4078, CVE-2025-10035, CVE-2025-55169, CVE-2025-64179, CVE-2026-9103, CVE-2026-9282,
+  CVE-2026-23482, CVE-2026-27833, CVE-2026-27944, CVE-2026-39743, CVE-2026-40498, CVE-2026-66914,
+  CVE-2026-77770, CVE-2026-93389, CVE-2026-100397, CVE-2026-100519, CVE-2026-110706, CVE-2026-112244,
+  CNVD-2021-43984, CNVD-2023-03903, CNVD-2023-72138, acunetix-360-installer, aem-cached-pages,
+  aem-debugging-libraries, ai-prompt-injection, ai-safety-bypass, aix-websm-detect, akeeba-installer,
+  aspose-file-download, aspose-ie-file-download, aspose-pdf-file-download, aspose-words-file-download,
+  aspx-debug-mode, avcon6-execl-lfi, bigant-db-install, cache-poisoning, cdn-cache-poisoning, cherry-file-download,
+  cherry-lfi, clamav-unauth, combodo-itop-installer, cookie-injection, cube-105-install, dicoogle-pacs-lfi,
+  drupal7-elfinder-rce, exposed-mcp-sse-server, eyelock-nano-lfd, getsimple-installation,
+  gitlab-uninitialized-password, hcm-cloud-lfi, hongfan-ioffice-lfi, ibm-spectrum-detect, idocview-lfi,
+  indegy-sensor-installer, invicti-enterprise-installer, jdwp-detect, kaes-file-manager, kfm-login-panel,
+  knowledgetree-installer, lfi-keyed, linux-lfi-fuzz, magicflow-lfi, modx-installer, monitorix-exposure,
+  mpsec-lfi, ncast-lfi, netsparker-enterprise-installer, next-js-cache-poisoning, nextjs-middleware-cache,
+  nextjs-rsc-cache, openvpn-as-config-exposure, owncloud-installer-exposure, perforce-detection,
+  phpmyfaq-installer, phpwind-installer, piwik-unauthenticated-access, prestashop-admin-panel,
+  rtl-tcp-server-detect, sabnzbd-installer, sangfor-download-lfi, seeyon-createmysql-exposure,
+  shopware-installer, sphider-login, strongshop-installer, symfony-conflicting-misconfig,
+  tastyigniter-installer, tautulli-install, thinkcmf-lfi, trilium-notes-installer, typo3-installer,
+  ubersmith-installer, umbraco-installer, umbraco-miniprofiler-exposure, unauth-hoteldruid-panel,
+  unauth-lfd-zhttpd, webeditors-check-detect, windows-lfi-fuzz, wp-contact-form-fpd,
+  wp-really-simple-captcha-fpd, wp-security-hidden-login-exposure, wp-woocommerce-email-verification,
+  zenphoto-sensitive-info, zenphoto-setup,
+  # runs a command, code, a template or an expression on the server, also a harmless one
+  CVE-2001-0537, CVE-2010-20103, CVE-2012-0394, CVE-2018-17246, CVE-2019-0232, CVE-2019-16469,
+  CVE-2020-1938, CVE-2021-41569, CVE-2021-44529, CVE-2022-25356, CVE-2022-31845, CVE-2022-31846,
+  CVE-2022-47945, CVE-2024-3272, CVE-2024-7928, CVE-2024-11740, CVE-2025-2505, CVE-2025-2636,
+  CVE-2025-23061, CVE-2026-9290, CVE-2026-26190, CVE-2026-29962, CVE-2026-39938, CVE-2026-63644,
+  CVE-2026-104935, CVE-2026-109367, CVE-2026-120735, CNVD-2017-03561, hexstrike-ai-config,
+  invoice-ninja-installer, jolokia-file-read-compilerdirectivesadd, laravel-debug-enabled,
+  nsfocus-auth-bypass, qizhi-fortressaircraft-unauth, ruijie-excu-shell, shellscripts,
+  # gets in as somebody else: a login through a hole, a forged token or cookie, a default key
+  CVE-2005-3344, CVE-2012-4940, CVE-2017-5521, CVE-2017-5689, CVE-2017-7921, CVE-2017-8225, CVE-2017-12542,
+  CVE-2017-14942, CVE-2017-16562, CVE-2017-17736, CVE-2018-8715, CVE-2018-12455, CVE-2018-15745,
+  CVE-2020-14864, CVE-2020-17526, CVE-2021-3297, CVE-2021-22707, CVE-2021-32030, CVE-2021-33766,
+  CVE-2021-37580, CVE-2021-41192, CVE-2022-1595, CVE-2022-4305, CVE-2022-23131, CVE-2022-32430,
+  CVE-2022-33174, CVE-2022-34267, CVE-2022-38870, CVE-2022-40843, CVE-2022-42233, CVE-2022-47002,
+  CVE-2022-47003, CVE-2023-2732, CVE-2023-5074, CVE-2023-27524, CVE-2023-27584, CVE-2023-29357,
+  CVE-2023-32077, CVE-2023-37265, CVE-2023-37266, CVE-2023-41265, CVE-2023-41266, CVE-2024-6235,
+  CVE-2024-9047, CVE-2024-20767, CVE-2024-26331, CVE-2024-33113, CVE-2024-43441, CVE-2024-45216,
+  CVE-2024-47073, CVE-2024-50623, CVE-2024-53704, CVE-2025-5947, CVE-2025-9209, CVE-2025-13390,
+  CVE-2025-13877, CVE-2025-14528, CVE-2025-14611, CVE-2025-14726, CVE-2025-27112, CVE-2025-27223,
+  CVE-2025-40554, CVE-2025-49001, CVE-2025-53118, CVE-2025-57808, CVE-2025-66744, CVE-2025-69971,
+  CVE-2025-71257, CVE-2026-0257, CVE-2026-5430, CVE-2026-20896, CVE-2026-23550, CVE-2026-25555,
+  CVE-2026-27604, CVE-2026-30975, CVE-2026-44478, CVE-2026-49352, CVE-2026-53595, CVE-2026-55641,
+  CVE-2026-56265, CVE-2026-56681, CVE-2026-57148, CVE-2026-61740, CVE-2026-73969, CVE-2026-76460,
+  CVE-2026-80099, CVE-2026-80462, CVE-2026-85595, CVE-2026-86426, CVE-2026-89026, CVE-2026-102895,
+  CVE-2026-116485, CVE-2026-120442, CVE-2026-133469, CVE-2026-135208, comai-ras-cookie-bypass,
+  default-spx-key, genieacs-default-jwt, hikvision-cam-info-exposure, mikrotik-routeros-winbox,
+  nacos-auth-bypass, nacos-authentication-bypass, pgsql-detect, secsslvpn-auth-bypass,
+  springblade-info-leak, trendmicro-apexone-panel,
+  # could crash the server, or asks for a very large or expensive answer
+  CVE-2015-20067, CVE-2018-0296, CVE-2019-8449, CVE-2020-0796, CVE-2020-5777, CVE-2023-0678, CVE-2023-33568,
+  CVE-2023-48241, CVE-2025-48927, CVE-2026-44025, CVE-2026-56782, activemq-openwire-transport-detect,
+  aem-custom-script, aem-disk-usage, aem-dump-contentnode, aem-querybuilder-feed-servlet,
+  aem-querybuilder-internal-path-read, aem-secrets, apache-livy-logs, argo-workflows-unauth, bgp-detect,
+  cockroachdb-information-disclosure, download-monitor-unauth-log-export, jenkins-users-exposure,
+  modicon-info, node-ecstatic-internal-path, puppetdb-dashboard-unauth, rails-admin-dashboard-exposure,
+  red-lion-enip-detect, springboot-heapdump, springboot-threaddump, tftp-detect, tpshop-directory-traversal,
+  wordpress-social-metrics-tracker,
+  # contacts systems of others, or makes the server do that
+  CVE-2021-39341, CVE-2022-0594, CVE-2022-25568, CVE-2022-43939, CVE-2022-47501, CVE-2023-22480,
+  CVE-2026-30824, CVE-2026-42461, CVE-2026-59801, ambassador-api-diagnostics-exposure, apache-kyuubi-config,
+  apache-skywalking-horizon-ui-config, appsmith-info-disclosure, aws-app-enum, aws-s3-bucket-enum,
+  azure-db-enum, azure-website-enum, cloudflare-transform-via-url-injection, compalex-panel-detect,
+  detect-dns-over-https, ezservermonitor-exposure, gcp-app-engine-enum, gcp-bucket-enum,
+  gcp-firebase-app-enum, gcp-firebase-rtdb-enum, glpi-status-domain-disclosure, glpi-status-page,
+  imgproxy-unauth, ioncube-loader-wizard, jira-unauthenticated-installed-gadgets, langfuse-panel,
+  mapproxy-file-read, marimo-proxy-abuse, n8n-config, oxid-eshop-installer, prestashop-installer,
+  qloapps-installer, romm-panel, snipe-it-installer, symantec-phishing-panel, ups-status, webpack-sourcemap,
+  zencart-installer
 ]
 template-condition:
   # no write methods
   - 'protocol!="http" || !contains_any(http_method,"POST","PUT","PATCH","DELETE","PURGE")'
   # exploit-type tags, and CVE checks over raw TCP or JavaScript: only if the template is version-based ("passive") or reviewed
-  - '!(regex("(^|[^a-z0-9-])(rce|backdoor|oast|oob|ssrf|deserialization|log4j|jndi|cmdi)([^a-z0-9-]|$)",to_string(tags)) || (protocol in ("tcp","javascript") && regex("(^|[^a-z0-9-])(cve)([^a-z0-9-]|$)",to_string(tags)))) || regex("(^|[^a-z0-9-])(passive)([^a-z0-9-]|$)",to_string(tags)) || id in ("CVE-2010-1870","CVE-2017-7269","CVE-2018-8581","CVE-2019-10405","CVE-2020-0618","CVE-2020-0796","CVE-2020-11853","CVE-2020-11854","CVE-2020-16952","CVE-2020-1938","CVE-2020-2103","CVE-2020-2551","CVE-2020-9047","CVE-2021-21972","CVE-2021-22205","CVE-2021-24370","CVE-2021-32682","CVE-2021-35587","CVE-2021-44077","CVE-2022-24288","CVE-2024-28986","CVE-2026-102764","CVE-2026-111057","CVE-2026-20045","CVE-2026-21858","CVE-2026-24207","CVE-2026-67208","CVE-2026-76268","apache-nifi-rce","beego-admin-dashboard","detect-sentry","exposed-adb","freepbx-cleanup-backdoor","jenkins-detect","jenkins-script","jolokia-acceslogvalve-rce","jolokia-createstandardhost-rce","jolokia-logback-jndi-rce","laravel-terminal-exposure","log4-properties","node-red-unauth","reactapp-env-js","selenium-exposure","sharepoint-toolshell-backdoor","spip-install","unauth-mulesoft-dataweave")'
+  - '!(regex("(^|[^a-z0-9-])(rce|backdoor|oast|oob|ssrf|deserialization|log4j|jndi|cmdi)([^a-z0-9-]|$)",to_string(tags)) || (protocol in ("tcp","javascript") && regex("(^|[^a-z0-9-])(cve)([^a-z0-9-]|$)",to_string(tags)))) || regex("(^|[^a-z0-9-])(passive)([^a-z0-9-]|$)",to_string(tags)) || id in ("CVE-2010-1870","CVE-2017-7269","CVE-2018-8581","CVE-2019-10405","CVE-2020-0618","CVE-2020-11853","CVE-2020-11854","CVE-2020-16952","CVE-2020-2103","CVE-2020-2551","CVE-2020-9047","CVE-2021-21972","CVE-2021-22205","CVE-2021-24370","CVE-2021-32682","CVE-2021-35587","CVE-2021-44077","CVE-2022-24288","CVE-2024-28986","CVE-2026-102764","CVE-2026-111057","CVE-2026-20045","CVE-2026-21858","CVE-2026-24207","CVE-2026-67208","CVE-2026-76268","apache-nifi-rce","beego-admin-dashboard","detect-sentry","exposed-adb","freepbx-cleanup-backdoor","jenkins-detect","jenkins-script","jolokia-acceslogvalve-rce","jolokia-createstandardhost-rce","jolokia-logback-jndi-rce","laravel-terminal-exposure","log4-properties","node-red-unauth","reactapp-env-js","selenium-exposure","sharepoint-toolshell-backdoor","spip-install","unauth-mulesoft-dataweave")'

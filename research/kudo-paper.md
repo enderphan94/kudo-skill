@@ -196,7 +196,7 @@ The second part of the tool study asks what a tool sends or changes that its use
 | fingerprintx | Tries the login `admin` with the password `admin` at every SSH server. No option turns this off | RUN, SRC |
 | Nerva, as released | The same SSH login. On every unidentified port also logins for ClickHouse, SMPP and LDAP, the registration of a phone and the setup of a call. 194 requests to one website, among them setup pages | RUN, SRC |
 | Nuclei | About 330 of more than 14,600 templates follow a redirect to any host. Public DNS servers are asked for every name | RUN |
-| Nuclei, write methods forbidden | 20 of the remaining templates create accounts, set a password, write files, switch SSH off, change a database, or send a token that they found to an outside service | SRC |
+| Nuclei, write methods forbidden | At least 20 of the remaining templates create accounts, set a password, write files, switch SSH off, change a database, or send a token that they found to an outside service | SRC |
 | BBOT | One module asked an excluded name server for a complete zone | RUN |
 | BadDNS | Requests the website of every host that a DNS record names, and follows redirects to any host | RUN |
 | testssl.sh, option `-6` | Also tests the IPv6 address of a name if only its IPv4 address was given | RUN |
@@ -227,13 +227,17 @@ Our first reaction to unwanted behaviour was to forbid it. This failed three tim
 
 **The frozen list.** Even this list is not clean. Our documentation, our reports and a draft of this paper said that kudo tries no login and no exploit. An independent agent that compared the draft with the code doubted this sentence, so we searched the 6,414 templates again, by their tags and by the form of their requests. One of them creates an administrator account with a GET request. Two make the server run a harmless command or a piece of code. 188 carry a tag for a way around a login, and about 600 try to read a file such as `/etc/passwd` through a vulnerability. In addition, five checks of services open a session with an empty or blank password. The list is frozen, but it was made with rules that forbid, so it has the same weakness as the first one. These templates are still in version 0.2.5. Whoever uses it should treat the web checks as attempts to exploit a vulnerability, and the permission of the owner has to cover them.
 
+**Correction of 30 December 2026.** This search was not enough either. It looked at tags and at the form of the requests, and neither says what a server does when somebody opens a page. We then wrote down everything that the 6,414 templates send, and two agents read 4,111 of them, each without knowing what the other had found. The rest only fetches the start page or plain files. On a server with exactly their vulnerability, 379 templates do harm or could do it, most of them with GET requests alone. `CVE-2020-36333` wipes the database of a WordPress site. Others delete a file, reset the password of an administrator, run code, get in with a forged token, or could crash the server. Both agents had named 150 of the 379, only one of them another 228, and a third search found one more. So one reader is not enough, and we cannot exclude that a few are left. Also, not five but 44 templates open a session without a password or begin to, and so do three scripts of Nmap. Nmap's version detection even tries the password `nmap` at Informix databases.
+
+Version 0.2.7 has 6,035 templates and does not try this password. Its image is not built if a template does more than fetch the start page or a plain file and nobody has read it, so this list is now closed, too. An option leaves out all attempts to log in. In the laboratory, the new list finds the same 119 expected issues. Nobody should use an older version.
+
 **Protocol checks.** For Nerva, we first removed the checks that log in, one after the other. Every review found more. We then turned the approach around and built Nerva with 18 checks for databases, queues and the control port of Docker, whose code we had read. A 19th check cannot be removed. It only listens and sends nothing. In the test of this build, the servers logged no attempt to log in. It also needs less time, 22 s instead of 104 s for a service that never answers, although it waits longer for each answer.
 
 **Folders.** The third case is our own. A container that runs scanners could write into the reviews of earlier scans ([Section 8.7](#87-attacks-on-the-containment)). The first repair closed this one folder. A language model that checks our changes then pointed out that file systems on macOS usually do not distinguish capital letters, so the same folder can be reached under another name to which the lock does not apply. The final version closes everything but the three folders that a scan writes.
 
 > **Finding 4.** At least four of the nine tools contacted, or could be led to contact, systems outside the approved scope, in four different ways. Two service detectors tried to log in by default.
 >
-> **Finding 5.** Lists of forbidden behaviour were incomplete in all three cases: templates, protocol checks and folders. We replaced two of them with closed lists of what is allowed. The list of templates is frozen, but it still comes from rules that forbid, and it still contains templates that we did not want.
+> **Finding 5.** Lists of forbidden behaviour were incomplete in all three cases: templates, protocol checks and folders. We replaced two of them with closed lists of what is allowed. The list of templates is frozen, but it still comes from rules that forbid, and it still contains templates that we did not want. Since version 0.2.7, it is closed, too.
 
 ## 6. The kudo Pipeline
 
@@ -532,7 +536,7 @@ Version 0.2.5 has 2,986 tests, and with 13,000 lines they are longer than the co
 
 **The reviewers share a background.** The independent reviewers in [Section 8.8](#88-testing-the-tests) were language model agents of the same family as the one that wrote the code. They did not see our notes, but they may have the same blind spots.
 
-**Known gaps of the system.** The unwanted templates of [Section 5.4](#54-three-incomplete-lists) are still in use. While a scan runs, other accounts on the same machine can see the targets in the list of processes. Masking recognises many forms of secrets, but not all of them. The final approval is a typed name, not a signature. On Linux, the container uses the network of the machine, so a scanner that was taken over can reach services that listen only there. It can also change the approved list and the results of its own job ([Section 8.7](#87-attacks-on-the-containment)). The closed job folder was tested on Linux, but not yet on macOS.
+**Known gaps of the system.** Version 0.2.5 still uses the unwanted templates of [Section 5.4](#54-three-incomplete-lists). Version 0.2.7 has a list that was read, which does not prove that every template is harmless. While a scan runs, other accounts on the same machine can see the targets in the list of processes. Masking recognises many forms of secrets, but not all of them. The final approval is a typed name, not a signature. On Linux, the container uses the network of the machine, so a scanner that was taken over can reach services that listen only there. It can also change the approved list and the results of its own job ([Section 8.7](#87-attacks-on-the-containment)). The closed job folder was tested on Linux, but not yet on macOS.
 
 ## 11. Ethics and Responsible Use
 
@@ -546,7 +550,7 @@ Results of scans contain confidential data. kudo hands them to a language model 
 
 ## 12. Availability and Use of AI
 
-The code of kudo is available under the MIT licence at [github.com/enderphan94/kudo-skill](https://github.com/enderphan94/kudo-skill), in a form that Claude Code, Codex and similar programs can use directly. This paper describes version 0.2.5. Version 0.2.6 repairs the faults that are named at the end of [Section 6.6](#66-repeating-and-comparing). The repository contains the engine, the recipe of the container image with fixed versions and checksums, the briefs of the agents and the rules. The scanners are not part of it. They are downloaded when the image is built, and they and our changes to them keep their own licences. The laboratory, the test suite and the detailed notes on the tools are not part of the repository at the time of writing.
+The code of kudo is available under the MIT licence at [github.com/enderphan94/kudo-skill](https://github.com/enderphan94/kudo-skill), in a form that Claude Code, Codex and similar programs can use directly. This paper describes version 0.2.5. Version 0.2.6 repairs the faults that are named at the end of [Section 6.6](#66-repeating-and-comparing), and version 0.2.7 replaces the list of templates ([Section 5.4](#54-three-incomplete-lists)). The repository contains the engine, the recipe of the container image with fixed versions and checksums, the briefs of the agents and the rules. The scanners are not part of it. They are downloaded when the image is built, and they and our changes to them keep their own licences. The laboratory, the test suite and the detailed notes on the tools are not part of the repository at the time of writing.
 
 An AI coding agent (Claude Code with Claude Opus 5.6) wrote the code, the tests, the notes on the tools and the draft of this paper, under the direction of the author. The author set the goals and the rules, approved the plans, and is responsible for the content. All of this took place from 26 to 28 December 2026. This speed is a further reason to read the results as a beginning.
 
@@ -796,7 +800,7 @@ We asked when a scan may say that nothing is wrong. Nine open source tools gave 
 |  | Input misread | The option `-exclude-tags` on the command line | Replaces the list in the profile: 9,547 checks instead of 6,414 | RUN | No such option, and a frozen list of checks |
 |  | Leaves the scope | A website redirects to another host | About 330 templates follow it anywhere | RUN | Redirects stay on the same host |
 |  | Beyond the task | Default settings | Asks public DNS servers for every name | RUN | The DNS servers of the machine |
-|  | Beyond the task | A profile that forbids write methods only | 20 templates create accounts, set a password, write files, or send away tokens | SRC | 474 templates less, but some are still left (Section 5.4) |
+|  | Beyond the task | A profile that forbids write methods only | At least 20 templates create accounts, set a password, write files, or send away tokens | SRC | 474 templates less, and later 379 more (Section 5.4) |
 | ssh-audit | Looks like success | A firewall blocks the scanner before it has read the RSA key | The policy for long keys is "passed", exit code 0 | RUN | Own comparison. What was not read is open |
 |  | Same answer, other cause | An audit is cut short | The exit code is the one of a complete audit | RUN | The log shows what is missing |
 |  | Input misread | A name has several addresses | Only the first one is tested | SRC | Addresses instead of names |
@@ -889,7 +893,7 @@ All attempts ran on Linux with Docker 29.1. Version 0.2.3 was tried with four co
 |:--|:--|
 | Nmap, ports | `-sS -Pn -n -v --reason -p- --min-rate 2000`. Control questions with `--max-rate 20`, repetition with `--max-rate 200` after a pause of 60 s |
 | Nmap, UDP | `-sU -sV --version-intensity 0 --scan-delay 1100ms`, 40 ports, and port 161 with the discovery message of SNMP version 3 only |
-| Nmap, services | `-sS -sV --open --exclude-ports 9100-9107 --script-timeout 2m`, with 27 scripts that only read |
+| Nmap, services | `-sS -sV --open --exclude-ports 9100-9107 --script-timeout 2m`, with 27 scripts that change nothing. Three of them begin with a login without a password |
 | Nerva, restricted | `--json -v -w 1000`, one port for each command, eight at a time |
 | BBOT | `--strict-scope -em excavate --no-deps`, nine modules for web pages, no DNS module and no port scan |
 | testssl.sh | `--ids-friendly -p -s -f -P -S -U --ip ADDRESS`, one endpoint for each command, four at a time, 1,200 s |

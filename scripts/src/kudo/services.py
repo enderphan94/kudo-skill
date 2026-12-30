@@ -22,6 +22,8 @@ STATUS_SCRIPTS = {
     "cassandra": "cassandra-info",
     "couchdb": "couchdb-databases",
 }
+NO_LOGIN = "The settings of this scan allow no login tries."
+ONLY_A_LOGIN_TELLS = {"vnc", "nuuo-vnc", "X11", "adb", "ldap", "ldaps"}  # who may use them, if their greeting does not
 # How each script says that a login is needed. Any other error is no answer, and anything else was given out freely
 ASKS_FOR_LOGIN = {
     "redis-info": re.compile(r"ERROR: (?:-?NOAUTH )?Authentication required"),
@@ -91,11 +93,12 @@ def judge(
     approved: ApprovedPorts | None,
     tls: dict[tuple[str, int], str],
     labels: dict[tuple[str, int], Label],
+    no_login: bool = False,
 ) -> None:
-    """tls: what testssl.sh found out about a port: tls, starttls or none."""
+    """tls: what testssl.sh found out about a port: tls, starttls or none. no_login: nobody was allowed to try one."""
     for host in hosts.values():
         if host.folder:
-            HostJudge(results, host, approved, tls, labels).run()
+            HostJudge(results, host, approved, tls, labels, NO_LOGIN if no_login else "").run()
 
 
 def answers_everybody(port: Port) -> bool:
@@ -111,9 +114,19 @@ def answers_everybody(port: Port) -> bool:
     }.get(port.name, False) and port.named
 
 
+def told_who_may_enter(port: Port) -> bool:
+    """Whether the greeting of such a service already says if it lets everybody in, so that nobody has to try it."""
+    listed = "Security types" in port.scripts.get("vnc-info", "")
+    return answers_everybody(port) or listed or bool(re.search(r"access denied|auth required", port.extra))
+
+
 class HostJudge:
-    def __init__(self, results: Results, host: Host, approved: ApprovedPorts | None, tls: dict, labels: dict):
+    def __init__(
+        self, results: Results, host: Host, approved: ApprovedPorts | None, tls: dict, labels: dict, untried: str
+    ):
+        """untried: why a question stays open that only a login can answer. Empty: a login was allowed."""
         self.results, self.host, self.approved, self.tls = results, host, approved, tls
+        self.untried = untried
         self.labels = {number: label for (address, number), label in labels.items() if address == host.address}
         self.proofs = Proofs(results, host.folder)
         self.whole, self.sources = Endpoint(host.address), [self.proofs.source]
@@ -363,7 +376,7 @@ class HostJudge:
         )
 
     def shares(self) -> None:
-        unknown = []
+        unknown, storage = [], []
         windows = [port.text for port in self.called(["microsoft-ds", "netbios-ssn"])]
         for port in self.open:
             told = {script: port.scripts[script].strip() for script in SHARES if port.scripts.get(script, "").strip()}
@@ -378,12 +391,14 @@ class HostJudge:
                     script,
                 )
             if self.name(port) in SHARE_SERVICES and not listed and not any(map(NONE.match, told.values())):
-                unknown.append(port.text)
+                (storage if self.untried and self.name(port) == "iscsi" else unknown).append(port.text)
         open_points = [f"{', '.join(unknown)} did not list its shares. It may have none, or ask for a login."] * bool(
             unknown
         )
-        if windows:
-            open_points.append(f"Windows shows the shares on {', '.join(windows)} only after a login attempt.")
+        for kind, places in (("Windows", windows), ("iSCSI", storage)):
+            if places:
+                why = f"{kind} shows the shares on {', '.join(places)} only after a login attempt. {self.untried}"
+                open_points.append(why.strip())
         self.compared(
             "SVC.SHARE", not open_points, " ".join(open_points) or "Every known service was asked for its shares."
         )
@@ -415,12 +430,17 @@ class HostJudge:
         # Devices with an old version of SNMP are silent when they are asked for version 3
         states = {name: self.host.state("udp", number) for number, name in over_udp.items()}
         silent = [f"{name} ({number}/udp)" for number, name in over_udp.items() if states[name] not in ANSWERS]
+        open_points = []
+        if silent:
+            open_points.append(f"No answer from {' and '.join(silent)}, so nobody knows whether it is there.")
+        untold = [port for port in self.called(ONLY_A_LOGIN_TELLS) if not told_who_may_enter(port)]
+        if self.untried and untold:
+            places = ", ".join(f"{self.name(port)} on {port.text}" for port in untold)
+            open_points.append(f"Nobody knows whether {places} lets everybody in. {self.untried}")
         self.compared(
             "SVC.MGMT",
-            not silent,
-            f"No answer from {' and '.join(silent)}, so nobody knows whether it is there."
-            if silent
-            else "SNMP, IPMI, VNC, Docker and similar control ports were looked for.",
+            not open_points,
+            " ".join(open_points) or "SNMP, IPMI, VNC, Docker and similar control ports were looked for.",
         )
 
     def databases(self) -> None:
@@ -461,11 +481,11 @@ class HostJudge:
                 closed.append(f"{name} on {port.text} asks for a password.")
         self.compared("DB.REACHABLE", True, "Every known service was compared with the list of databases.")
         detail = (
-            f"Whether {', '.join(unknown)} asks for a password can only be tested with a login attempt."
+            f"Whether {', '.join(unknown)} asks for a password can only be tested with a login attempt. {self.untried}"
             if unknown
             else "Every database that was found was asked for its status."
         )
-        self.compared("DB.NOAUTH", not unknown, " ".join([detail, *closed]))
+        self.compared("DB.NOAUTH", not unknown, " ".join([detail.strip(), *closed]))
 
     def absent(self, check_id: str, detail: str) -> None:
         """There is no such service, if everything on the host is known."""

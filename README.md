@@ -9,7 +9,7 @@ A skill for AI agents. You name the targets, and get a report: with severity, de
 
 Or in words: *Scan the hosts in targets.txt and write the report.*
 
-**Scan only systems whose owner has authorised it in writing.** The permission has to cover attempts to use known holes, because some checks of Nuclei try a way around a login, or try to read a file through a hole. [limits.md](references/limits.md) names them. kudo tries no lists of passwords and no denial of service. It shows the complete list of targets first, and starts only with a code for exactly this list. The AI has to ask you before it uses the code. In Claude Code, a guard asks you as well.
+**Scan only systems whose owner has authorised it in writing.** The permission has to cover attempts to use known holes, because some checks of Nuclei open a page past its login, or read a file through a hole. [limits.md](references/limits.md) names them. kudo tries no lists of passwords and no denial of service. It shows the complete list of targets first, and starts only with a code for exactly this list. The AI has to ask you before it uses the code. In Claude Code, a guard asks you as well.
 
 ## What happens
 
@@ -45,6 +45,8 @@ The folder has to be called `kudo-scan`. The first start builds the Docker image
 | Claude in the browser | No, it has no Docker | Yes, of results that you upload. See [other-agents.md](references/other-agents.md) |
 
 To update the skill, run `git pull` in its folder. To remove it, delete the folder, and in Docker the image `kudo` and the volume `kudo-cache`.
+
+**Scans with version 0.2.6 or older.** Their list of checks had some that change something on a server with exactly their hole, see [limits.md](references/limits.md). If Nuclei found a hole in such a scan, tell the owner of that server.
 
 **Results of version 0.2.5 or older.** Scan again in these two cases, because the port scan can be incomplete, and `--resume` does not repair it:
 
