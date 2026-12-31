@@ -6,11 +6,33 @@ import ipaddress
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from pathlib import Path
 
-from kudo.names import CLEAR, DATABASE_PRODUCTS, DATABASES, MANAGEMENT, SHARE_SERVICES, SHELLS, UPGRADE, known
+from kudo import guests
+from kudo.names import (
+    CLEAR,
+    DATABASE_PRODUCTS,
+    DATABASES,
+    EXPOSED,
+    EXPOSED_INSIDE_UDP,
+    EXPOSED_UDP,
+    FORWARD_PROXY,
+    FTP,
+    MANAGEMENT,
+    MANAGEMENT_UDP,
+    ONLY_OUTSIDE,
+    PROXY,
+    SHARE_SERVICES,
+    SHARES_UDP,
+    SHELLS,
+    UPGRADE,
+    has_rule,
+)
 from kudo.results import INCONCLUSIVE, NOT_APPLICABLE, PARTIAL, Endpoint, Results
+from kudo.run import SavedCommand
+from kudo.run import lines_of as lines_of_file
 from kudo.targets import ListError, Network, lines_of, shown
-from kudo.tools.nmap import ALL_PORTS, ANSWERS, MOST_OPEN, PRINTERS, Host, Port, Proofs, sharing_port
+from kudo.tools.nmap import ALL_PORTS, MOST_OPEN, PRINTERS, Host, Port, Proofs, sharing_port
 
 PORT_IN_LIST = re.compile(r"(\d{1,5})/(tcp|udp)")
 STATUS_SCRIPTS = {
@@ -40,6 +62,13 @@ NO_LIST = re.compile(
 NONE = re.compile(r"\s*No NFS mounts available")
 # The full score: somebody who connects controls the system
 CONTROL = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+THROUGH = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:L/A:N"  # a way to other systems
+FLOOD = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:N/I:N/A:L"  # a help for an attack on others
+MACHINE = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:L"
+# What a SOCKS proxy says to somebody without a name, and what a time server says to a question about itself
+FREE_PROXY = re.compile(r"No authentication|Connection ok", re.I)
+ABOUT_ITSELF = re.compile(r"^ {0,9}(version|processor|system|stratum|refid): {0,9}(.{0,100})", re.M)
+SHOWN_FILES = 10  # of a folder that everybody can read
 
 
 @dataclass(frozen=True)
@@ -111,6 +140,8 @@ def answers_everybody(port: Port) -> bool:
         "jdwp": True,  # the protocol knows no login
         "adb": "auth required" not in about and bool(port.product),
         "X11": "open" in port.extra.split(),
+        "fastcgi": True,  # these two run what they are told, and their protocols know no login
+        "distccd": True,
     }.get(port.name, False) and port.named
 
 
@@ -132,14 +163,16 @@ class HostJudge:
         self.whole, self.sources = Endpoint(host.address), [self.proofs.source]
         self.open = list(host.open("tcp"))
         self.unnamed, self.question = host.unnamed(), host.open_question()
+        self.outside = results.scope.viewpoint != "internal"
         # Nobody has decided yet what these names mean, so such a port could be anything
-        self.strange = [port for port in self.open if self.name(port) and self.name(port) not in known()]
+        self.strange = [port for port in self.open if self.name(port) and not has_rule(self.name(port), port.product)]
 
     def run(self) -> None:
         for transport, check_id in (("tcp", "NET.TCP"), ("udp", "NET.UDP")):
             self.ports(transport, check_id)
         self.names()
-        for check in (self.cleartext, self.sharing, self.remote_desktop, self.shares, self.management, self.databases):
+        checks = (self.cleartext, self.sharing, self.remote_desktop, self.shares, self.management, self.exposed)
+        for check in (*checks, self.databases):
             check()
 
     # --- helpers
@@ -164,7 +197,7 @@ class HostJudge:
         """For a check that needs the meaning of every name."""
         if self.strange:
             names = ", ".join(f"{self.name(port)} on {port.text}" for port in self.strange)
-            detail = f"{detail} kudo does not know the service {names}."
+            detail = f"{detail} kudo has no rule for {names}, so a person has to say whether it may be there."
         self.judged(check_id, self.how_far(complete and not self.strange), detail)
 
     def judged(self, check_id: str, how_far: str, detail: str, evidence: Iterable[str] = ()) -> None:
@@ -176,9 +209,17 @@ class HostJudge:
         )
 
     def issue(
-        self, check_id: str, port: Port, title: str, observed: str, expected: str, condition: str = "", vector: str = ""
+        self,
+        check_id: str,
+        port: Port,
+        title: str,
+        observed: str,
+        expected: str,
+        condition: str = "",
+        vector: str = "",
+        proofs: Iterable[str] = (),
     ) -> None:
-        """Nmap saw the port. If Nerva named the service, both tools have shown it."""
+        """Nmap saw the port. If Nerva named the service, both tools have shown it. proofs: what shows more."""
         label = self.labels.get(port.number) if port.transport == "tcp" else None
         self.results.issue(
             check_id,
@@ -187,7 +228,7 @@ class HostJudge:
             title,
             observed,
             expected,
-            [*([label.evidence] if label and label.evidence else []), self.proof(port)],
+            [*proofs, *([label.evidence] if label and label.evidence else []), self.proof(port)],
             condition=condition,
             place=Endpoint(port.address, port.number, port.transport),
             vector=vector,
@@ -268,7 +309,7 @@ class HostJudge:
     def names(self) -> None:
         if self.host.status["tcp"] == "assessed":
             known = len(self.open) - len(self.unnamed)
-            detail = f"{known} of {len(self.open)} open ports have a known service."
+            detail = f"{known} of {len(self.open)} open TCP ports have a known service."
             untouched = ", ".join(port.text for port in self.unnamed if port.number in PRINTERS)
             detail += f" {untouched} was left alone, because printers print what they receive." if untouched else ""
         else:
@@ -392,6 +433,17 @@ class HostJudge:
                 )
             if self.name(port) in SHARE_SERVICES and not listed and not any(map(NONE.match, told.values())):
                 (storage if self.untried and self.name(port) == "iscsi" else unknown).append(port.text)
+        for port in self.over_udp(SHARES_UDP):
+            if SHARES_UDP[port.number] == "TFTP":
+                self.issue(
+                    "SVC.SHARE",
+                    port,
+                    "TFTP answers, and it knows no login",
+                    f"{self.describe(port)}. Whoever guesses the name of a file can read it",
+                    "closed, or reachable only for the devices that need it",
+                )
+            else:
+                unknown.append(port.text)
         open_points = [f"{', '.join(unknown)} did not list its shares. It may have none, or ask for a login."] * bool(
             unknown
         )
@@ -399,9 +451,60 @@ class HostJudge:
             if places:
                 why = f"{kind} shows the shares on {', '.join(places)} only after a login attempt. {self.untried}"
                 open_points.append(why.strip())
+        open_points += [*self.ftp(), *filter(None, [self.silence(SHARES_UDP)])]
         self.compared(
             "SVC.SHARE", not open_points, " ".join(open_points) or "Every known service was asked for its shares."
         )
+
+    def ftp(self) -> list[str]:
+        """FTP that lets everybody in is an issue. Returns what stays open."""
+        silent = []
+        for port in self.called(FTP):
+            command = self.proofs.commands.get(guests.name_of("ftp", port.address, port.number))
+            free = guests.lets_everybody_in(command) if command else None
+            if free is None:
+                silent.append(port.text)
+            if not free:
+                continue
+            files = [line for line in lines_of_file(command.stdout) if line.strip()]
+            seen = f"{len(files):,} entries are visible" if files else "the list of files was empty or did not arrive"
+            shown = [self.lines(command, command.stdout, files[:SHOWN_FILES])] if files else []
+            words = [line for line in lines_of_file(command.stderr) if guests.LET_IN.match(line)]
+            self.issue(
+                "SVC.SHARE",
+                port,
+                "FTP lets everybody in without a password",
+                f"the login as anonymous was accepted, and {seen}",
+                "no login without a password, unless the files are meant for everybody",
+                "anonymous",
+                proofs=[self.lines(command, command.stderr, words[:3]), *shown],
+            )
+        why = self.untried or "The server gave no clear answer to a login as anonymous, or nobody asked it."
+        return [f"Nobody knows whether FTP on {', '.join(silent)} lets everybody in. {why}"] if silent else []
+
+    def silence(self, numbers: Iterable[int]) -> str:
+        """Which of these UDP ports gave no answer. Such a service can be there all the same."""
+        if self.host.status["udp"] == "missing":
+            return "UDP was not scanned."
+        silent = self.host.no_answer("udp", numbers)
+        shown = ", ".join(f"{number}/udp" for number in silent[:3])
+        more = f" and {len(silent) - 3} more UDP ports" if len(silent) > 3 else ""
+        what = f"{self.how_silent(silent)} {shown}{more}, so nobody knows whether such a service is there."
+        return what if silent else ""
+
+    def how_silent(self, numbers: Iterable[int]) -> str:
+        """Some scans break off before they come to a port."""
+        return "No answer from" if any(self.host.state("udp", number) for number in numbers) else "Nobody asked"
+
+    def lines(self, command: SavedCommand, file: Path, wanted: list[str]) -> str:
+        """These lines of the output of a command, as evidence."""
+        every = lines_of_file(file)
+        number = every.index(wanted[0]) + 1 if wanted else 0
+        text = "\n".join(wanted)
+        return self.results.evidence(self.proofs.source, file, number, text, command=command.argv, time=command.started)
+
+    def over_udp(self, numbers: Iterable[int]) -> list[Port]:
+        return [port for port in self.host.open("udp") if port.number in numbers]
 
     def management(self) -> None:
         for port in self.called(SHELLS):
@@ -415,8 +518,9 @@ class HostJudge:
                 CONTROL,
             )
         found = [(port, MANAGEMENT[self.name(port)]) for port in self.called(MANAGEMENT)]
-        over_udp = {161: "SNMP", 623: "IPMI"}
-        found += [(port, over_udp[port.number]) for port in self.host.open("udp") if port.number in over_udp]
+        found += [(port, MANAGEMENT_UDP[port.number]) for port in self.over_udp(MANAGEMENT_UDP)]
+        desktops = self.called(["ms-wbt-server"])
+        found += [(port, "Remote Desktop") for port in desktops if self.outside]
         for port, name in found:
             free = answers_everybody(port)
             self.issue(
@@ -428,20 +532,104 @@ class HostJudge:
                 vector=CONTROL if free else "",
             )
         # Devices with an old version of SNMP are silent when they are asked for version 3
-        states = {name: self.host.state("udp", number) for number, name in over_udp.items()}
-        silent = [f"{name} ({number}/udp)" for number, name in over_udp.items() if states[name] not in ANSWERS]
+        silent = self.host.no_answer("udp", MANAGEMENT_UDP)
         open_points = []
-        if silent:
-            open_points.append(f"No answer from {' and '.join(silent)}, so nobody knows whether it is there.")
+        if self.host.status["udp"] == "missing":
+            open_points.append("UDP was not scanned.")
+        elif silent:
+            places = ", ".join(f"{MANAGEMENT_UDP[number]} ({number}/udp)" for number in silent)
+            open_points.append(f"{self.how_silent(silent)} {places}, so nobody knows whether it is there.")
         untold = [port for port in self.called(ONLY_A_LOGIN_TELLS) if not told_who_may_enter(port)]
         if self.untried and untold:
             places = ", ".join(f"{self.name(port)} on {port.text}" for port in untold)
             open_points.append(f"Nobody knows whether {places} lets everybody in. {self.untried}")
-        self.compared(
-            "SVC.MGMT",
-            not open_points,
-            " ".join(open_points) or "SNMP, IPMI, VNC, Docker and similar control ports were looked for.",
-        )
+        text = "SNMP, IPMI, remote desktops and other control ports were looked for. SSH has checks of its own."
+        if desktops and not self.outside:
+            text += f" Inside of a network, Remote Desktop on {', '.join(port.text for port in desktops)} is no issue."
+        self.compared("SVC.MGMT", not open_points, " ".join(open_points) or text)
+
+    def exposed(self) -> None:
+        """Services that are a risk by themselves, such as proxies, backup programs and old services of Unix."""
+        found = [(port, *EXPOSED[self.name(port)]) for port in self.called(EXPOSED)]
+        found += [
+            (port, "An HTTP proxy", PROXY)
+            for port in self.open
+            if port.name == "http-proxy" and FORWARD_PROXY.search(port.product)
+        ]
+        found += [(port, *EXPOSED_UDP[port.number]) for port in self.over_udp(EXPOSED_UDP)]
+        normal = []
+        for port, label, why in found:
+            udp = port.transport == "udp"
+            if not self.outside and (port.number not in EXPOSED_INSIDE_UDP if udp else self.name(port) in ONLY_OUTSIDE):
+                normal.append(f"{label} on {port.text}")
+                continue
+            free = why == PROXY and bool(FREE_PROXY.search(port.extra))
+            vector = THROUGH if free else MACHINE if why == EXPOSED["bacnet"][1] else ""
+            self.issue(
+                "SVC.EXPOSED",
+                port,
+                f"{label} answers{' without a login' if free else ''}",
+                f"{self.describe(port)}. {why[0].upper()}{why[1:]}",
+                "closed, or reachable only for the systems that need it",
+                vector=vector,
+            )
+        wanted = [*EXPOSED_UDP, 53, 123] if self.outside else [*EXPOSED_INSIDE_UDP, 123]
+        open_points = [*self.name_servers(), *self.time_servers(), *filter(None, [self.silence(sorted(wanted))])]
+        text = "Proxies, backup programs, old services, control systems and similar risks were looked for."
+        text += f" Normal inside of a network: {', '.join(normal)}." if normal else ""
+        self.compared("SVC.EXPOSED", not open_points, " ".join([*open_points, text]))
+
+    def name_servers(self) -> list[str]:
+        """A name server that answers strangers helps in attacks on others. Returns what stays open."""
+        servers = guests.name_servers(self.host) if self.outside else []
+        if not servers:
+            return []
+        root = self.proofs.commands.get(guests.root_question(self.host.address))
+        if root and (why := guests.why_not_from_here(root)):
+            places = ", ".join(port.text for port in servers)
+            return [f"Whether the name server on {places} answers strangers cannot be said from here, {why}."]
+        silent = []
+        for port in servers:
+            command = self.proofs.commands.get(guests.name_of("dns", port.address, port.number))
+            free = guests.answers_strangers(command) if command and root else None
+            if free is None:
+                silent.append(port.text)
+            if free:
+                proof = self.lines(
+                    command, command.stdout, [line for line in lines_of_file(command.stdout) if line][:12]
+                )
+                self.issue(
+                    "SVC.EXPOSED",
+                    port,
+                    "A name server answers everybody",
+                    f"it answered a question about {guests.OTHER_DOMAIN}, so it can be used to flood others",
+                    "refused, except for the own network",
+                    "resolver",
+                    FLOOD,
+                    [proof],
+                )
+        text = f"The name server on {', '.join(silent)} was not asked about another domain, or gave no answer."
+        return [text] if silent else []
+
+    def time_servers(self) -> list[str]:
+        """A time server that talks about itself. Returns what stays open."""
+        silent = []
+        for port in self.over_udp([123]):
+            answer = port.scripts.get("ntp-info")
+            if answer is None:
+                silent.append(port.text)
+            elif about := ABOUT_ITSELF.findall(answer):
+                facts = ", ".join(f"{name} {text.strip()}" for name, text in about)
+                self.issue(
+                    "SVC.EXPOSED",
+                    port,
+                    "The time server tells strangers about itself",
+                    f"it answers control questions (mode 6): {facts}",
+                    "only the time",
+                    "mode 6",
+                    FLOOD if self.outside else "",
+                )
+        return [f"Nmap got no answer from the time server on {', '.join(silent)} about itself."] if silent else []
 
     def databases(self) -> None:
         unknown, closed = [], []
@@ -479,13 +667,20 @@ class HostJudge:
                 unknown.append(f"{name} on {port.text}")
             else:
                 closed.append(f"{name} on {port.text} asks for a password.")
-        self.compared("DB.REACHABLE", True, "Every known service was compared with the list of databases.")
+        # memcached answers the question of Nmap. So silence means more here than for other services, but only after it
+        asked, over_udp = bool(self.host.state("udp", 11211)), ""
+        if self.host.status["udp"] == "missing":
+            over_udp = "UDP was not scanned."
+        elif self.host.no_answer("udp", [11211]):
+            over_udp = f"Port 11211/udp, the one of memcached, {'gave no answer' if asked else 'was not scanned'}."
+        text = "Every known service was compared with the list of databases."
+        self.compared("DB.REACHABLE", asked, f"{text} {over_udp}".strip())
         detail = (
             f"Whether {', '.join(unknown)} asks for a password can only be tested with a login attempt. {self.untried}"
             if unknown
             else "Every database that was found was asked for its status."
         )
-        self.compared("DB.NOAUTH", not unknown, " ".join([detail.strip(), *closed]))
+        self.compared("DB.NOAUTH", asked and not unknown, " ".join([detail.strip(), *closed, over_udp]).strip())
 
     def absent(self, check_id: str, detail: str) -> None:
         """There is no such service, if everything on the host is known."""

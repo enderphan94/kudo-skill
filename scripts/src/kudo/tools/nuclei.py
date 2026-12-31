@@ -232,7 +232,7 @@ def collect(run: Run) -> None:
     if all(host.status["tcp"] == "missing" for host in hosts.values()):
         run.skip(NAME, "The port scan has no result, so there is nothing to test.", "incomplete")
         return
-    if not any(any(host.open("tcp")) for host in hosts.values()):
+    if not any(has_ports(host) for host in hosts.values()):
         run.skip(NAME, "No open port was found.")
         return
     attempt, names = run.attempt(NAME, bad), Sites(run.scope)
@@ -259,7 +259,7 @@ def collect(run: Run) -> None:
         status_of(run, attempt, f"after-{slug}", url, about)
 
     run.parallel(site, sites, workers=4)
-    services = sorted({host.address for host in hosts.values() if any(host.open("tcp")) and ":" not in host.address})
+    services = sorted({host.address for host in hosts.values() if has_ports(host) and ":" not in host.address})
     if services:
         attempt.write("service-hosts.txt", "".join(f"{address}\n" for address in services))
         nuclei(
@@ -281,6 +281,11 @@ def collect(run: Run) -> None:
                     {"address": host.address, "port": str(port.number)},
                 )
     run.finish(attempt, VERSION)
+
+
+def has_ports(host: nmap.Host) -> bool:
+    """Some checks ask services over UDP, such as VPN and time servers."""
+    return any(host.open("tcp")) or any(host.open("udp"))
 
 
 # --- judging
@@ -314,11 +319,11 @@ def not_reached(facts: Facts, source: str) -> None:
     """The open ports about which Nuclei has nothing to say."""
     for host in facts.hosts.values():
         kinds = facts.endpoints.get(host.address, {})
-        tested = {endpoint.port for kind in ("web", "service") for endpoint in kinds.get(kind, [])}
-        for port in host.open("tcp"):
-            if port.number in tested:
+        tested = {(one.transport, one.port) for kind in ("web", "service") for one in kinds.get(kind, [])}
+        for port in [*host.open("tcp"), *host.open("udp")]:
+            if (port.transport, port.number) in tested:
                 continue
-            endpoint = Endpoint(host.address, port.number)
+            endpoint = Endpoint(host.address, port.number, port.transport)
             facts.found("service", endpoint)
             why = "No check of Nuclei got an answer from this service."
             if ":" in host.address:
@@ -613,8 +618,11 @@ def judge_services(facts: Facts, source: str, command: SavedCommand) -> None:
     finished = command.outcome == "finished" and command.exit_code == 0
     for endpoint, found in state.items():
         host = facts.hosts.get(endpoint.address, nmap.Host(""))
-        if host.state("tcp", endpoint.port) != "open" or not any(map(any, found.values())):
+        # The trace does not say whether a question went over TCP or UDP
+        open_over = [kind for kind in ("tcp", "udp") if host.state(kind, endpoint.port) == "open"]
+        if not open_over or not any(map(any, found.values())):
             continue
+        endpoint = replace(endpoint, transport=open_over[0])
         facts.found("service", endpoint)
         good, part, bad = Counter(), Counter(), Counter()
         for template, answers in found.items():

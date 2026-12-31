@@ -288,9 +288,11 @@ class Run:
         cwd: Path | None = None,
         log_stdout: bool = True,
         outputs: Iterable[str] = (),
+        most: int = 0,
     ) -> Result:
         """Runs one command and saves it, unless an earlier attempt did exactly the same. timeout: seconds, but never
-        longer than the approval. outputs: files and folders of the command that do not have its name."""
+        longer than the approval. outputs: files and folders of the command that do not have its name. most: bytes of
+        each output that are kept, 0 for all."""
         own = {*(f"{name}{ending}" for ending in ENDINGS), *outputs}
         inputs = digest_of(cwd or attempt.restricted, [word for word in argv if word not in own])
         if earlier := attempt.taken_over.get(name):
@@ -313,6 +315,7 @@ class Run:
                 env or {},
                 cwd,
                 log_stdout,
+                most,
             )
         )
         times = clock(result.started), clock(result.ended)

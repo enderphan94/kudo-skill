@@ -119,7 +119,8 @@ RUN export HOME=/tmp/build XDG_CONFIG_HOME=/tmp/build && mkdir -p /tmp/build/nuc
  && test "$(wc -l < /opt/kudo/config/nuclei-known-exploited.txt)" -eq 104 \
  && rm -rf /tmp/build
 COPY --chmod=755 src /opt/kudo/src
-# kudo knows the meaning of every name that this Nmap can report. After an update of Nmap, new names need a place in names.py.
+# Every name that this Nmap can report. After an update of Nmap, somebody has to look at the new names, see names.py. A name
+# without a rule there is an open question in the results.
 # The list is Nmap's data and has Nmap's licence, so it is made here and not published with kudo
 RUN { awk '/^(soft)?match / { sub("^ssl/", "", $2); print $2 }' /opt/nmap/share/nmap/nmap-service-probes; \
       awk '!/^#/ && NF { print $1 }' /opt/nmap/share/nmap/nmap-rpc; } | LC_ALL=C sort -u > /opt/kudo/src/kudo/names.txt \

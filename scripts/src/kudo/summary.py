@@ -7,6 +7,7 @@ import re
 from kudo.controls import load
 
 GAPS = ("missing", "inconclusive", "partial")
+MOST_NAMES = 200  # in one table
 MEANING = str.maketrans(
     {
         "<": "&lt;",
@@ -60,6 +61,7 @@ def markdown(records: list[dict]) -> str:
     parts += [
         "## Not assessed",
         gaps(checks) or "Every check that applies is complete.",
+        *names(kinds.get("observation", [])),
         "## Coverage",
         coverage(run["coverage"]),
         "## Targets",
@@ -121,6 +123,24 @@ def gaps(checks: list[dict]) -> str:
         for (check_id, state, why), where in found.items()
     ]
     return table(["Check", "State", "Where", "Why"], rows) if rows else ""
+
+
+def names(seen: list[dict]) -> list[str]:
+    """The names that were seen at an address and are no targets. The engineer decides whether they belong to it."""
+    found: dict[tuple[str, str], list[str]] = {}
+    for record in seen:
+        if record["kind"] == "other name":
+            found.setdefault((record["value"], record["endpoint"]), []).append(record["data"]["seen in"])
+    if not found:
+        return []
+    rows = [[name, address, ", ".join(dict.fromkeys(where))] for (name, address), where in sorted(found.items())]
+    more = f" The first {MOST_NAMES} of {len(rows):,} are shown." if len(rows) > MOST_NAMES else ""
+    text = "kudo came across these names. It has neither looked them up nor tested them."
+    return [
+        "## Names that are not on the list",
+        f"{text} If they belong to the client, add them and scan again.{more}",
+        table(["Name", "Address", "Seen in"], rows[:MOST_NAMES]),
+    ]
 
 
 def coverage(families: dict[str, dict]) -> str:

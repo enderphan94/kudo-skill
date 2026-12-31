@@ -36,8 +36,59 @@ VERSIONS = {
 NMAP_VERSIONS = {"SSLv3": "SSLv3", "TLSv1": "TLSv1.0", "TLSv1.1": "TLSv1.1", "TLSv1.2": "TLSv1.2", "TLSv1.3": "TLSv1.3"}
 # What testssl.sh calls the service behind the TLS, and the usual name of both together
 BEHIND = {"http": "https", "imap": "imaps", "pop": "pop3s", "pop3": "pop3s", "smtp": "smtps", "ftp": "ftps"}
-CHECKS = ("TLS.PROTOCOL", "TLS.CIPHER", "TLS.NAME", "TLS.CHAIN", "TLS.EXPIRY", "TLS.KEY")
+CHECKS = ("TLS.PROTOCOL", "TLS.CIPHER", "TLS.NAME", "TLS.CHAIN", "TLS.EXPIRY", "TLS.KEY", "TLS.WEAKNESS")
 NO_BASELINE = "the baseline of the client, see config/tls-baseline.json"
+BAD = ("LOW", "MEDIUM", "HIGH", "CRITICAL")
+# Known attacks that need an old version or an old cipher. They are named in the issue about it, so that one problem
+# does not become two issues
+ATTACKS = {
+    **dict.fromkeys(("POODLE_SSL", "DROWN", "BEAST", "fallback_SCSV"), "TLS.PROTOCOL"),
+    **dict.fromkeys(("SWEET32", "FREAK", "LOGJAM", "LUCKY13", "RC4"), "TLS.CIPHER"),
+}
+SPOKEN = {"POODLE_SSL": "POODLE", "fallback_SCSV": "a forced step back to an older version"}
+# Known weaknesses with another cause: the title, why it matters, what is right, the CVE and the CVSS vector
+WEAKNESSES = {
+    "secure_renego": (
+        "The server allows unsafe renegotiation",
+        "somebody on the way can put own text in front of what a visitor sends",
+        "secure renegotiation (RFC 5746), or none",
+        "CVE-2009-3555",
+        "AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+    ),
+    "secure_client_renego": (
+        "Clients can start a renegotiation again and again",
+        "each one costs the server far more work than the client, so a few clients can overload it",
+        "no renegotiation that a client can start",
+        "CVE-2011-1473",
+        "AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L",
+    ),
+    "CRIME_TLS": (
+        "TLS compresses what it sends",
+        "somebody who listens can guess a session cookie from the lengths (CRIME)",
+        "no compression in TLS",
+        "CVE-2012-4929",
+        "AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:N/A:N",
+    ),
+    "winshock": (
+        "The server may be open to Winshock",
+        "it behaves like a Windows server without the update of 2014, and only the patch level can tell",
+        "proof that the update MS14-066 is installed",
+        "CVE-2014-6321",
+        "",
+    ),
+}
+ASKED = {
+    "secure_renego": "unsafe renegotiation",
+    "secure_client_renego": "renegotiation by clients",
+    "CRIME_TLS": "compression",
+}
+OTHER_ROWS = {"LOGJAM-common_primes", "BREACH", "DROWN_hint"}
+GROUP_ROWS = ("DH_groups", "LOGJAM", "LOGJAM-common_primes")
+OAKLEY = {1: 768, 2: 1024, 5: 1536, 14: 2048}  # bits of the groups that testssl.sh calls by their number
+OLD_SIGNATURE, GOOD_SIGNATURE = (
+    re.compile(r"\b(?:SHA-?1|MD[245])\b"),
+    re.compile(r"SHA-?(?:224|256|384|512)\b|\bEd(?:25519|448)\b"),
+)
 
 
 # --- commands
@@ -159,6 +210,9 @@ class Report:
     def __init__(self, facts: Facts, folder: Path, command: SavedCommand, second: SavedCommand | None, allowed: dict):
         self.facts, self.results, self.command, self.allowed = facts, facts.results, command, allowed
         self.second, self.lists = second, lists_of_nmap(second)
+        self.groups = groups_of_nmap(second.stdout.with_suffix(".xml")) if second else set()
+        self.raised: set[str] = set()  # the checks for which this report has shown an issue
+        self.attacks: list[dict] = []  # what testssl.sh says about known attacks
         about = command.about
         self.endpoint = Endpoint(about["address"], int(about["port"]), name=about["name"])
         self.sources = [f"{NAME}/{folder.name}"]
@@ -178,6 +232,7 @@ class Report:
         if other:
             return [], "another address", f"testssl.sh tested {', '.join(other)} instead of the approved address."
         rows = list(rows_in(data))
+        self.attacks = [row for result in results for row in rows_in(result.get("vulnerabilities"))]
         self.behind = next((str(result.get("service") or "") for result in results), "")
         problem = "; ".join(
             row["finding"]
@@ -224,7 +279,8 @@ class Report:
             self.facts.tls[place] = "tls" if self.command.about["mode"] == "tls" else "starttls"
         self.facts.found("tls", self.endpoint)
         self.service()
-        for check in (self.protocol, self.cipher, self.name, self.chain, self.expiry, self.key):
+        self.other_names()
+        for check in (self.protocol, self.cipher, self.name, self.chain, self.expiry, self.key, self.weakness):
             check(offered) if check == self.protocol else check()
 
     def say(self, check_id: str, seen: bool, detail: str, doubt: str = "", rows: Iterable[str] = ()) -> None:
@@ -251,8 +307,11 @@ class Report:
         soon: bool = False,
         words: Iterable[str] = (),
         vector: str = "",
+        condition: str = "",
+        cves: Iterable[str] = (),
     ) -> None:
         """rows: the lines of testssl.sh that show it. words: the lines of Nmap that show it."""
+        self.raised.add(check_id)
         proofs = [self.proof(rows)] if rows else []
         proofs += [self.proof_of_nmap(words)] if words else []
         said = {row["severity"].lower() for row in self.rows if row["id"].partition(" <")[0] in rows}
@@ -268,6 +327,8 @@ class Report:
             soon=soon,
             tool_severity=level,
             vector=vector,
+            condition=condition,
+            cves=cves,
         )
 
     def proof_of_nmap(self, words: Iterable[str]) -> str:
@@ -314,7 +375,35 @@ class Report:
             label = Label(name, self.sources[0], None, True, proof)
             self.facts.named(self.endpoint.address, self.endpoint.port, label)
 
-    # --- the six checks
+    def other_names(self) -> None:
+        """Every name in the certificate, and the one of the certificate that a visitor gets without a name. Each of
+        them can be another website on this address."""
+        shown = ["cert_commonName", "cert_commonName_wo_SNI", "cert_subjectAltName"]
+        words = dict.fromkeys(word for name in shown for row in self.found(name) for word in row["finding"].split())
+        if not words:
+            return
+        self.facts.certificates.add(self.endpoint)
+        proof = [self.proof(shown)] if self.csv.is_file() else []
+        for word in words:
+            where = f"certificate on {self.endpoint.port}/tcp"
+            self.facts.mentioned(self.endpoint.address, word, where, self.sources, proof)
+
+    def attacks_on(self, check_id: str) -> list[str]:
+        """The known attacks that testssl.sh names, and that need an old version or an old cipher."""
+        found = []
+        for row in self.attacks:
+            name = row["id"].partition("_CBC")[0]  # BEAST has a row for each version
+            # The row about LOGJAM can also be about a small group, and that is another weakness
+            if row["severity"] in BAD and ATTACKS.get(name) == check_id and "has only" not in row["finding"]:
+                found.append(SPOKEN.get(name, name))
+        return list(dict.fromkeys(found))
+
+    def known_attacks(self, check_id: str) -> str:
+        """For the text of the issue about it."""
+        found = self.attacks_on(check_id)
+        return f". Known attacks: {', '.join(found)}" if found else ""
+
+    # --- the seven checks
 
     def protocol(self, offered: list[str]) -> None:
         by_nmap = [name for name, key in NMAP_VERSIONS.items() if key in self.lists]
@@ -326,7 +415,7 @@ class Report:
             self.issue(
                 "TLS.PROTOCOL",
                 "Old TLS versions are offered",
-                f"offers {', '.join(bad)}",
+                f"offers {', '.join(bad)}{self.known_attacks('TLS.PROTOCOL')}",
                 f"only {', '.join(self.allowed['tls_versions'])}",
                 [key for key, name in VERSIONS.items() if name in bad and name in offered],
                 words=[NMAP_VERSIONS[name] for name in bad if name in more],
@@ -362,7 +451,7 @@ class Report:
             self.issue(
                 "TLS.CIPHER",
                 "Ciphers are offered that the baseline does not allow",
-                start + joined,
+                start + joined + self.known_attacks("TLS.CIPHER"),
                 f"only ciphers from {NO_BASELINE}",
                 [by_testssl[official][1] for official in [*bare, *bad] if official in by_testssl],
                 words=[official for official in bad if official in more],
@@ -476,8 +565,80 @@ class Report:
                 f"RSA with {self.allowed['rsa_key_size']} bits or more",
                 ["cert_keySize"],
             )
+        signatures = [row["finding"] for row in self.answers("cert_signatureAlgorithm")]
+        if old := [text for text in signatures if OLD_SIGNATURE.search(text)]:
+            self.issue(
+                "TLS.KEY",
+                "The certificate is signed with an outdated method",
+                "; ".join(old),
+                "a signature with SHA-256 or better",
+                ["cert_signatureAlgorithm"],
+                vector="AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+                condition="signature",
+            )
+        strange += [text for text in signatures if not OLD_SIGNATURE.search(text) and not GOOD_SIGNATURE.search(text)]
         doubt = f"The baseline has no rule for {'; '.join(strange)}." if strange else ""
-        self.say("TLS.KEY", bool(rows), "; ".join(row["finding"] for row in rows), doubt, ["cert_keySize"])
+        doubt += "" if signatures else " The signature was not read."
+        shown = "; ".join([row["finding"] for row in rows] + [f"signed with {text}" for text in signatures])
+        self.say("TLS.KEY", bool(rows), shown, doubt.strip(), ["cert_keySize", "cert_signatureAlgorithm"])
+
+    def answers(self, name: str) -> list[dict]:
+        """Without the rows that only say that a test went wrong."""
+        return [row for row in self.found(name) if row["severity"] != "DEBUG"]
+
+    def small_groups(self) -> tuple[bool, str]:
+        """Whether anybody has seen the groups of the key exchange, and the text about one that is too small. testssl.sh
+        gives a known group by its name, without its size."""
+        rows = [row for name in GROUP_ROWS for row in self.answers(name)]
+        least, small = self.allowed["dh_param_size"], []
+        for row in rows:
+            finding = row["finding"]
+            sizes = [int(bits) for bits in re.findall(r"\b(\d{3,5})[- ]bits?\b(?! prime order subgroup)", finding)]
+            sizes += [OAKLEY.get(int(number), least) for number in re.findall(r"Oakley Group (\d{1,2})\b", finding)]
+            forbidden = finding.startswith("VULNERABLE")  # export ciphers, which are an issue of TLS.CIPHER
+            if min(sizes, default=least) < least or (not sizes and row["severity"] in BAD and not forbidden):
+                small.append(f"a group of {min(sizes)} bits" if sizes else f"the group {finding}")
+        small += [f"a group of {size} bits" for size in sorted(self.groups) if size < least]
+        return bool(rows or self.lists), next(iter(small), "")
+
+    def weakness(self) -> None:
+        """Known weaknesses that come neither from an old version nor from an old cipher."""
+        for name, (title, why, right, cve, vector) in WEAKNESSES.items():
+            for row in [row for row in self.answers(name) if row["severity"] in BAD][:1]:
+                about = {"vector": vector, "condition": name, "cves": [cve]}
+                self.issue("TLS.WEAKNESS", title, f"{row['finding']}: {why}", right, [name], **about)
+        seen, small = self.small_groups()
+        if small:
+            self.issue(
+                "TLS.WEAKNESS",
+                "The key exchange uses a small group",
+                f"{small}. An attacker with much computing power can read along",
+                f"a group of {self.allowed['dh_param_size']} bits or more, or only elliptic curves",
+                [*GROUP_ROWS],
+                words=["dh"] if self.groups else [],
+                condition="group",
+                cves=["CVE-2015-4000"],
+            )
+        silent = [what for name, what in ASKED.items() if not self.answers(name)]
+        silent += [] if seen else ["the groups of the key exchange"]
+        known = {*WEAKNESSES, *ATTACKS, *OTHER_ROWS}
+        bad = [row["id"] for row in self.attacks if row["severity"] in BAD]
+        strange = [name for name in bad if name.partition("_CBC")[0] not in known]
+        doubts = [f"No answer about {', '.join(silent)}."] if silent else []
+        doubts += [f"kudo has no rule for {', '.join(strange)}, which testssl.sh calls a weakness."] if strange else []
+        doubts += [f"{self.why}."] if self.status != "complete" and not silent else []
+        # The rest is only a hint. It leaves nothing open that this check could answer
+        hints = ["Renegotiation, compression and the groups of the key exchange were looked at."]
+        checks = [check for check in ("TLS.PROTOCOL", "TLS.CIPHER") if check not in self.raised]
+        if alone := [name for check in checks for name in self.attacks_on(check)]:
+            hints.append(f"testssl.sh also names {', '.join(alone)}, although the baseline allows the cause.")
+        if any(row["severity"] in BAD for row in self.answers("BREACH")):
+            text = "The website compresses its pages, so BREACH is possible if one page shows a secret and also"
+            hints.append(f"{text} something that a visitor has sent. Only the start page was looked at.")
+        limit = self.results.catalogue.checks["TLS.WEAKNESS"].limit
+        rows = [*WEAKNESSES, *GROUP_ROWS, "BREACH"]
+        doubt = " ".join([*doubts, limit]) if doubts else ""
+        self.say("TLS.WEAKNESS", len(silent) <= len(ASKED), " ".join(hints), doubt, rows)
 
 
 def lists_of_nmap(command: SavedCommand | None) -> dict[str, list[str]]:
@@ -487,6 +648,19 @@ def lists_of_nmap(command: SavedCommand | None) -> dict[str, list[str]]:
         for table in host.iterfind(".//script[@id='ssl-enum-ciphers']/table"):
             names = [name.text or "" for name in table.iterfind("table[@key='ciphers']/table/elem[@key='name']")]
             found[table.get("key", "")] = [name.replace("TLS_AKE_WITH_", "TLS_") for name in names]  # only in TLS 1.3
+    return found
+
+
+def groups_of_nmap(path: Path) -> set[int]:
+    """The sizes of the groups in the key exchange, in bits. Elliptic curves have names instead of sizes. Anonymous
+    ciphers do not count: some servers give only them a small group, and TLS.CIPHER already reports them."""
+    found = set()
+    for host in nmap.hosts_in(path):
+        for cipher in host.iterfind(".//script[@id='ssl-enum-ciphers']//elem[@key='kex_info']/.."):
+            about = {entry.get("key"): entry.text or "" for entry in cipher.iterfind("elem")}
+            size = re.fullmatch(r"dh (\d+)", about["kex_info"])
+            if size and "_anon_" not in about.get("name", ""):
+                found.add(int(size[1]))
     return found
 
 

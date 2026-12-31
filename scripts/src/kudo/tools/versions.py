@@ -77,6 +77,16 @@ def product_of(port: nmap.Port) -> Product | None:
     return Product(*WITHOUT_NAME[port.product], version[0]) if version and port.product in WITHOUT_NAME else None
 
 
+BOTH_WAYS = {53, 111, 389, 443, 2049, 5060, 11211}  # one program answers here over TCP and over UDP
+
+
+def ports_of(host: nmap.Host) -> list[nmap.Port]:
+    """All open ports. A name server answers over TCP and over UDP, and counts once if both say the same."""
+    tcp = list(host.open("tcp"))
+    same = {(port.number, product_of(port)) for port in tcp} | {(p.number, None) for p in tcp if p.number in BOTH_WAYS}
+    return tcp + [port for port in host.open("udp") if (port.number, product_of(port)) not in same]
+
+
 # --- the data
 
 
@@ -123,7 +133,7 @@ def collect(run: Run) -> None:
         run.skip(NAME, "The port scan has no result, so no version is known.", "incomplete")
         return
     products = sorted(
-        {product for host in hosts.values() for port in host.open("tcp") if (product := product_of(port))},
+        {product for host in hosts.values() for port in ports_of(host) if (product := product_of(port))},
         key=lambda product: product.text,
     )
     if not products:
@@ -184,14 +194,14 @@ def judge(run: Run, facts: Facts) -> None:
             for check_id in ("CVE.VERSION", "SVC.SUPPORT"):
                 facts.results.judge(check_id, whole, [general], INCONCLUSIVE, host.open_question())
             continue
-        for port in host.open("tcp"):
+        for port in ports_of(host):
             product = product_of(port)
             folder, command = commands.get(product.file, (None, None)) if product else (None, None)
             source, restricted = f"{NAME}/{folder.name}" if folder else NAME, (folder or Path()) / "restricted"
             day = date.fromisoformat(command.started[:10]) if command else datetime.now(UTC).date()
             data = text_of(restricted / "data.txt").strip()
             matches, vague = matches_of(command.stdout) if command and command.outcome == "finished" else (None, [])
-            place = Endpoint(host.address, port.number)
+            place = Endpoint(host.address, port.number, port.transport)
             if matches is None:
                 unknown.append(port.text)
             else:
@@ -243,33 +253,36 @@ def judge(run: Run, facts: Facts) -> None:
                     place=place,
                     condition=product.name,
                 )
-        ports = list(host.open("tcp"))
+        ports = ports_of(host)
         if not ports:
             for check_id in ("CVE.VERSION", "SVC.SUPPORT"):
-                state = NOT_APPLICABLE if not host.open_question() else PARTIAL
-                facts.results.judge(check_id, whole, [general], state, "No port is open.")
+                question = f"{host.open_question()} {host.question_over_udp()}".strip()
+                state = NOT_APPLICABLE if not question else PARTIAL
+                facts.results.judge(check_id, whole, [general], state, f"No port is open. {question}".strip())
             continue
         rest = f" Nmap saw no version for {', '.join(unknown)}." if unknown else ""
+        rest += f" {host.question_over_udp()}"
         facts.results.judge(
             "CVE.VERSION",
             whole,
             [general],
             INCONCLUSIVE if not known else PARTIAL if unknown or host.open_question() else "complete",
-            (f"Looked up: {', '.join(known)}." if known else "") + rest,
+            ((f"Looked up: {', '.join(known)}." if known else "") + rest).strip(),
         )
         rest = (
             f"No support date is known for {', '.join(open_dates)}." if open_dates else "Every version was looked up."
         )
+        over_udp = host.question_over_udp()
         facts.results.judge(
             "SVC.SUPPORT",
             whole,
             [general],
             "complete"
-            if not open_dates and not host.open_question()
+            if not open_dates and not host.open_question() and not over_udp
             else PARTIAL
             if len(open_dates) < len(ports)
             else INCONCLUSIVE,
-            rest,
+            f"{rest} {over_udp}".strip(),
         )
 
 

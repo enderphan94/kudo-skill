@@ -1,6 +1,6 @@
 {
   "name": "kudo-scan",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "Scans infrastructure that its owner has authorised, reviews the results with AI agents, finds attack paths, and writes the report.",
   "author": {
     "name": "Ender Loc Phan"

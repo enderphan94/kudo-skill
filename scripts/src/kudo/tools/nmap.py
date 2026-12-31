@@ -12,9 +12,10 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from xml.etree import ElementTree
 
+from kudo import guests
 from kudo.attempts import Attempt
 from kudo.results import Results
-from kudo.run import Run, commands_of
+from kudo.run import Run, SavedCommand, commands_of, failed
 
 NAME = "nmap"
 ALL_PORTS = 65_535
@@ -31,9 +32,11 @@ SNMP = (
 SCRIPTS = (
     "banner,ssl-cert,redis-info,memcached-info,mongodb-info,mysql-info,ms-sql-info,cassandra-info,"
     "couchdb-databases,oracle-tns-version,db2-das-info,smb-protocols,smb2-security-mode,rdp-ntlm-info,rdp-enum-encryption,vnc-info,"
-    "nfs-showmount,rpcinfo,ntp-info,dns-recursion,ipmi-version,telnet-encryption,ldap-rootdse,rsync-list-modules,"
-    "iscsi-info,amqp-info,epmd-info"
+    "nfs-showmount,rpcinfo,telnet-encryption,ldap-rootdse,rsync-list-modules,iscsi-info,amqp-info,epmd-info"
 )
+# These work only over UDP. Until version 0.2.7 they stood in the list above, where they can never start
+UDP_SCRIPTS = {123: "ntp-info", 623: "ipmi-version", 11211: "memcached-info"}
+UDP_PORTS = [161, *map(int, UDP.split(","))]
 SESSIONS = {"iscsi-info", "ldap-rootdse", "rdp-ntlm-info"}  # they log in without a password, or begin to
 SMB_SCRIPTS = "smb-protocols,smb2-security-mode"
 SMB_PORTS = (445, 139)
@@ -113,6 +116,17 @@ class Host:
                 return state
         return ""
 
+    def no_answer(self, transport: str, numbers: Iterable[int]) -> list[int]:
+        """The ports that said nothing, or that nobody asked."""
+        return [number for number in numbers if self.state(transport, number) not in ANSWERS]
+
+    def question_over_udp(self) -> str:
+        """Why a service over UDP could still be there. Empty if each of the usual ports has answered."""
+        if self.status["udp"] == "missing":
+            return "UDP was not scanned."
+        silent = len(self.no_answer("udp", UDP_PORTS))
+        return f"{silent} of the {len(UDP_PORTS)} usual UDP ports gave no answer." if silent else ""
+
     def silent(self, transport: str) -> int:
         """The number of ports without an answer."""
         return sum(number for state, number in self.counts[transport].items() if state not in ANSWERS)
@@ -167,8 +181,13 @@ class Host:
 # --- commands
 
 
+def bad(command: SavedCommand) -> bool:
+    """curl and dig answer a question with their exit code too."""
+    return not guests.is_answer(command) if command.argv[0] in ("curl", "dig") else failed(command)
+
+
 def collect(run: Run) -> None:
-    attempt = run.attempt(NAME)
+    attempt = run.attempt(NAME, bad)
     for version in (4, 6):
         networks = [network for network in run.scope.networks() if network.version == version]
         if networks and not run.stop.is_set():
@@ -268,6 +287,13 @@ def scan(run: Run, attempt: Attempt, version: int, networks: list) -> None:
     nmap("snmp", ["-sU", *COMMON, "-p", "161", "--script", "snmp-info", "--data", SNMP, *targets], 600 + 10 * hosts)
 
     found = read_reports(attempt.folder, prefix)
+    talkers = {host.address: over_udp for host in found.values() if (over_udp := asked_over_udp(host))}
+    if talkers:
+        attempt.write(f"{prefix}udp-hosts.txt", "".join(f"{address}\n" for address in talkers))
+        numbers = sorted({number for over_udp in talkers.values() for number in over_udp})
+        options = ["-sU", *COMMON, "-p", ",".join(map(str, numbers)), "--script-timeout", "2m"]
+        options += ["--script", ",".join(UDP_SCRIPTS[number] for number in numbers), "-iL", f"{prefix}udp-hosts.txt"]
+        nmap("udp-services", options, 300 + 60 * len(talkers))
     lost = {host.address for host in found.values() if host.lost or host.blocked or has("tcp-recheck", host)}
     waiting = [host for host in found.values() if host.address in lost and not has("tcp-recheck", host)]
     if waiting:
@@ -287,61 +313,70 @@ def scan(run: Run, attempt: Attempt, version: int, networks: list) -> None:
     found = read_reports(attempt.folder, prefix)
     open_ports = sorted({port.number for host in found.values() for port in host.open("tcp")})
     addresses = [address for address, host in found.items() if any(host.open("tcp"))]
-    if not open_ports or run.stop.is_set():
-        return
-    if ports == ALL_PORTS:
-        run.pause(REST - (time.monotonic() - ended), "the port scan is over", NAME)
-    attempt.write(f"{prefix}open-hosts.txt", "".join(f"{address}\n" for address in addresses))
-    nmap(
-        "services",
-        [
-            "-sS",
-            "-sV",
-            *COMMON,
-            "--open",
-            "-p",
-            shortened(open_ports),
-            "--exclude-ports",
-            "9100-9107",
-            "--script-timeout",
-            "2m",
-            "--script",
-            scripts(run),
-            "-iL",
-            f"{prefix}open-hosts.txt",
-        ],
-        900 + 60 * len(open_ports) + 60 * len(addresses),
-    )
-    silent = [
-        host.address
-        for host in read_reports(attempt.folder, prefix).values()
-        if (port := sharing_port(host)) and not all(map(port.answer, SMB_ANSWERS))
-    ]
-    if silent:
+    if open_ports and not run.stop.is_set():
+        if ports == ALL_PORTS:
+            run.pause(REST - (time.monotonic() - ended), "the port scan is over", NAME)
+        attempt.write(f"{prefix}open-hosts.txt", "".join(f"{address}\n" for address in addresses))
         nmap(
-            "smb",
-            ["-sS", "-sV", *COMMON, "--open", "-p", "139,445", "--script", SMB_SCRIPTS, *silent],
-            300 + 60 * len(silent),
+            "services",
+            [
+                "-sS",
+                "-sV",
+                *COMMON,
+                "--open",
+                "-p",
+                shortened(open_ports),
+                "--exclude-ports",
+                "9100-9107",
+                "--script-timeout",
+                "2m",
+                "--script",
+                scripts(run),
+                "-iL",
+                f"{prefix}open-hosts.txt",
+            ],
+            900 + 60 * len(open_ports) + 60 * len(addresses),
         )
+        silent = [
+            host.address
+            for host in read_reports(attempt.folder, prefix).values()
+            if (port := sharing_port(host)) and not all(map(port.answer, SMB_ANSWERS))
+        ]
+        if silent:
+            nmap(
+                "smb",
+                ["-sS", "-sV", *COMMON, "--open", "-p", "139,445", "--script", SMB_SCRIPTS, *silent],
+                300 + 60 * len(silent),
+            )
+    if not run.stop.is_set():
+        found = read_reports(attempt.folder, prefix)
+        guests.ask(run, attempt, [host for host in found.values() if "assessed" in host.status.values()])
+
+
+def asked_over_udp(host: Host) -> list[int]:
+    """The open UDP ports about which a script can tell more."""
+    return [port.number for port in host.open("udp") if port.number in UDP_SCRIPTS]
 
 
 def scripts(run: Run) -> str:
     return ",".join(one for one in SCRIPTS.split(",") if not (run.settings.no_login and one in SESSIONS))
 
 
-def check_again(run: Run) -> Host:
-    """One port, with everything that the service scan asks. A printer port is only looked at."""
-    place, attempt = run.only, run.attempt(NAME)
+def check_again(run: Run, guest: bool = False) -> Host:
+    """One port, with everything that the service scan asks. A printer port is only looked at. guest: also ask FTP and
+    name servers whether they let everybody in."""
+    place, attempt = run.only, run.attempt(NAME, bad)
     family = ["-6"] if ":" in place.address else []
-    options = ["-sU", "-sV", "--version-intensity", "0"] if place.transport == "udp" else ["-sS", "-sV"]
-    options += ["--script-timeout", "2m", "--script", scripts(run)]
+    options = ["-sS", "-sV", "--script-timeout", "2m", "--script", scripts(run)]
+    if place.transport == "udp":
+        script = UDP_SCRIPTS.get(place.port)
+        options = ["-sU", "-sV", "--version-intensity", "0", *(["--script", script] if script else [])]
     if place.transport == "udp" and place.port == 161:  # a normal probe would send the password "public"
         options = ["-sU", "--script", "snmp-info", "--data", SNMP]
     if place.transport == "tcp" and place.port in PRINTERS:
         options = ["-sS"]
     argv = ["nmap", *family, *options, *COMMON, "-p", str(place.port), place.address, "-oA", AGAIN]
     run.command(attempt, AGAIN, argv, 900, env=PRIVILEGED, cwd=attempt.restricted)
-    run.finish(attempt, version_of(attempt.folder))
     host = Host(place.address, attempt.folder)
     for element in hosts_in(attempt.restricted / f"{AGAIN}.xml"):
         read_ports(host, element, place.transport, AGAIN)
@@ -349,6 +384,10 @@ def check_again(run: Run) -> Host:
             add_services(host, element, AGAIN)
         host.asked[place.transport] = 1
         host.status[place.transport] = status_of(element, host.counts[place.transport])
+    if guest:
+        guests.ask(run, attempt, [host])
+        add_tftp([host], attempt.folder)
+    run.finish(attempt, version_of(attempt.folder))
     return host
 
 
@@ -426,6 +465,14 @@ def read_reports(folder: Path, prefix: str) -> dict[str, Host]:
             if name != "snmp" or host.status["udp"] == "missing":
                 host.status[transport] = status_of(element, host.counts[transport])
 
+    for element in hosts_in(restricted / f"{prefix}udp-services.xml"):
+        for entry in element.iterfind("ports/port"):
+            asked = port_of(address_of(element), entry, f"{prefix}udp-services")
+            known = hosts[asked.address].ports.get(("udp", asked.number)) if asked.address in hosts else None
+            if known and asked.scripts:
+                known.scripts, known.report = {**known.scripts, **asked.scripts}, asked.report
+    add_tftp(hosts.values(), folder)
+
     log = restricted / f"{prefix}tcp.out"
     for address in set(LOST.findall(log.read_text(encoding="utf-8", errors="replace"))) if log.is_file() else ():
         if address in hosts:
@@ -451,6 +498,19 @@ def read_reports(folder: Path, prefix: str) -> dict[str, Host]:
             for port in host.open("tcp"):
                 port.disputed = (host.address, port.number) not in seen_again and port.number not in PRINTERS
     return hosts
+
+
+def add_tftp(hosts: Iterable[Host], folder: Path) -> None:
+    """The TFTP servers that only curl has seen."""
+    commands = {command.name: command for command in commands_of(folder)}
+    for host in hosts:
+        command = commands.get(guests.name_of("tftp", host.address, guests.TFTP))
+        before = host.state("udp", guests.TFTP)
+        if command and guests.is_tftp(command) and before not in ANSWERS:
+            port = Port(host.address, guests.TFTP, "udp", "open", "tftp", probed=True, report=command.name)
+            host.ports["udp", guests.TFTP] = port
+            host.counts["udp"] += Counter({"open": 1, before: -1})
+            host.status["udp"] = "assessed"
 
 
 def controls(hosts: dict[str, Host], restricted: Path, name: str) -> None:
@@ -576,6 +636,8 @@ class Proofs:
 
     def port(self, port: Port) -> str:
         """The row of the port, with what the scripts said about it."""
+        if (command := self.commands.get(port.report)) and command.argv[0] == "curl":
+            return self.save(port.report, ".err", *guests.said_over_tftp(command))
         first, lines = self.section(port.report, port.address)
         for index, line in enumerate(lines):
             if line.startswith(f"{port.text} "):
@@ -588,7 +650,10 @@ class Proofs:
 
     def host(self, host: Host, transport: str = "tcp") -> str:
         """The head of the host's section, with the number of ports that are not listed."""
-        report = ("v6-" if ":" in host.address else "") + transport
+        prefix = "v6-" if ":" in host.address else ""
+        report = prefix + transport
+        if transport == "udp" and not (self.folder / f"{report}.xml").is_file():
+            report = f"{prefix}snmp"  # the scan of the other ports left nothing
         if (self.folder / f"{AGAIN}.xml").is_file():
             report = AGAIN
         first, lines = self.section(report, host.address)

@@ -39,7 +39,7 @@ WITH, WITHOUT, PARTIAL, INCONCLUSIVE, MISSING, NOT_APPLICABLE = STATES = (
 HOW_FAR = ("complete", PARTIAL, INCONCLUSIVE, NOT_APPLICABLE)  # what a tool can say about a check, best first
 PORTS = ("tls", "ssh", "web", "service")  # checks that apply once for each such port
 SHORT = 8  # digits of an ID. More if two of them would be equal
-NO_SUCH_SERVICE = "All ports were assessed, every open one has a name, and none is such a service."
+NO_SUCH_SERVICE = "All TCP ports were assessed, every open one has a name, and none is such a service."
 LONGEST_OUTPUT = 4_000  # characters of one piece of evidence. The original file has all
 
 
@@ -210,8 +210,10 @@ class Results:
         open_question: str,
         sources: Iterable[str],
         evidence: Iterable[str],
+        over_udp: str = "",
     ) -> None:
-        """Called once for each address, with its ports by kind. open_question: why there could be more, or empty."""
+        """Called once for each address, with its ports by kind. open_question: why there could be more, or empty.
+        over_udp: the same for UDP, where only checks of the kind service look."""
         whole, sources, evidence = Endpoint(address), tuple(sources), tuple(evidence)
         for kind in PORTS:
             for endpoint in found.get(kind, []):
@@ -221,6 +223,8 @@ class Results:
                     continue
                 if open_question:
                     self.judge(check.id, whole, sources, INCONCLUSIVE, open_question, evidence)
+                elif not found.get(kind) and kind == "service" and over_udp:
+                    self.judge(check.id, whole, sources, INCONCLUSIVE, f"No open port was found. {over_udp}", evidence)
                 elif not found.get(kind):
                     self.judge(check.id, whole, sources, NOT_APPLICABLE, NO_SUCH_SERVICE, evidence)
                 elif not self.pairs.get((whole, check.id)):

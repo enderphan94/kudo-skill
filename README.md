@@ -48,6 +48,12 @@ To update the skill, run `git pull` in its folder. To remove it, delete the fold
 
 **Scans with version 0.2.6 or older.** Their list of checks had some that change something on a server with exactly their hole, see [limits.md](references/limits.md). If Nuclei found a hole in such a scan, tell the owner of that server.
 
+**Results of version 0.2.7 or older.** They can call something clean that nobody had looked at: known weaknesses of TLS, remote control programs such as TeamViewer, services over UDP, FTP without a password, and other websites on the same address. This command applies the new rules to the saved files, and contacts nobody. Only a new scan asks FTP servers, name servers and time servers.
+
+```bash
+~/.claude/skills/kudo-scan/scripts/kudo judge JOB/RUN
+```
+
 **Results of version 0.2.5 or older.** Scan again in these two cases, because the port scan can be incomplete, and `--resume` does not repair it:
 
 - You had stopped the scan, even if you have already continued it. Services, versions and their issues can be missing.
@@ -69,13 +75,14 @@ Everything is in `engagements/JOB/`, in the folder in which you work. Git ignore
 ## Who sees what
 
 - **The AI service** gets the results and logs, if you allow it. A client has to allow it too. kudo masks passwords, keys and tokens that it recognises, but some secrets and personal data can remain. The AI always sees the list of targets. If you allow no more than that, kudo only scans.
+- **The owners of `example.com` and one root server of the DNS** can see a question if a target is a name server. kudo asks it about that domain, to learn whether it answers strangers.
 - **`rdap.org` and the registries** see the domains of your targets, and domains in their DNS records, because kudo checks the registrations. BadDNS can ask WHOIS servers too.
 - **`publicsuffix.org`** is asked for a public list, without your data.
 - **Other accounts on your machine** can see the targets while a scan runs.
 
 ## What was tested
 
-- **The scan:** on Ubuntu, in a closed test network with 119 known issues, 20 of which the scans had reported first. All were found, nothing else was reported, and nothing reached the excluded host. Also on macOS, with small test systems.
+- **The scan:** on Ubuntu, in a closed test network with 154 known issues, 20 of which the scans had reported first. All were found, nothing else was reported, and nothing reached the excluded host. Also on macOS, with small test systems.
 - **The review:** in Claude Code and in Codex, on an invented scan with 12 known issues. All decisions were right, and a hidden instruction in the logs was reported and not followed.
 - **Not tested yet:** Gemini CLI, Cursor, GitHub Copilot, Claude in the browser, Windows, and the review of a large real scan. OpenCode finds the skill, but nobody has scanned with it yet.
 

@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 
+from kudo import guests
 from kudo.controls import Catalogue, load
 from kudo.facts import Facts
 from kudo.intake import InputError, operator
@@ -117,7 +118,8 @@ class Checker:
             self.decide(*self.state())
 
     def port(self, tool: str) -> None:
-        host = nmap.check_again(self.run)
+        guest = self.issue["check_id"] in ("SVC.SHARE", "SVC.EXPOSED") or self.place.port == guests.TFTP
+        host = nmap.check_again(self.run, guest)
         self.folder = host.folder
         port = host.ports.get((self.place.transport, self.place.port))
         if port is None or port.state != "open":

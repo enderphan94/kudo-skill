@@ -23,6 +23,7 @@ from kudo.saved import FILE_A, compare, comparison, counts, keep_earlier, next_j
 from kudo.saved import records_of as saved_records
 from kudo.services import ApprovedPorts
 from kudo.services import judge as judge_services
+from kudo.sites import judge as judge_sites
 from kudo.targets import Sites
 from kudo.tools import baddns, bbot, dnsrecon, naabu, nerva, nmap, nuclei, sshaudit, testssl, versions
 
@@ -102,7 +103,8 @@ def inputs_of(run: Run, tool: Tool) -> str:
     if "nmap" in needs:
         folders = [folder for folder in run.attempts("nmap") if run.is_trusted(folder)]
         for host in nmap.read(folders, run.scope.addresses()).values():
-            facts += [(host.status["tcp"], replace(port, report="", scripts={})) for port in host.open("tcp")]
+            ports = [*host.open("tcp"), *host.open("udp")]
+            facts += [(host.status["tcp"], replace(port, report="", scripts={})) for port in ports]
     if "nerva" in needs:
         facts += [(key, label.name, label.tls) for key, label in sorted(nerva.labels(run).items())]
     return hashlib.sha256(repr(facts).encode()).hexdigest()[:16] if needs else ""
@@ -210,10 +212,15 @@ def judge(run: Run) -> Results:
     approved = ApprovedPorts.read(run.settings.approved_ports) if run.settings.approved_ports is not None else None
     judge_services(results, facts.hosts, approved, facts.tls, facts.labels, run.settings.no_login)
     expect(run, facts)
+    try:
+        judge_sites(results, facts)
+    except Exception as error:  # only this check is missing then
+        run.log.add("note", f"kudo could not compare the names of the websites: {error!r}", level="error")
     for address, host in facts.hosts.items():
         if host.status["tcp"] != "missing":
             question = host.open_question()
-            results.services(address, facts.endpoints.get(address, {}), question, [f"nmap/{host.folder.name}"], [])
+            found, sources = facts.endpoints.get(address, {}), [f"nmap/{host.folder.name}"]
+            results.services(address, found, question, sources, [], host.question_over_udp())
     return results
 
 
@@ -236,6 +243,8 @@ def expect(run: Run, facts: Facts) -> None:
         for port in host.open("tcp"):
             if port.number not in tested:
                 facts.found("service", Endpoint(host.address, port.number))
+        for port in host.open("udp"):
+            facts.found("service", Endpoint(host.address, port.number, "udp"))
 
 
 def records_of(run: Run, tool: str, results: Results) -> list[Path]:

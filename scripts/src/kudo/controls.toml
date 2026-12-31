@@ -35,7 +35,7 @@ fail = "A port answers that is not on the list"
 
 [[check]]
 id = "SVC.NAME"
-question = "Is the service behind every open port known?"
+question = "Is the service behind every open TCP port known?"
 applies = "address"
 tools = ["nmap", "nerva"]
 vector = "AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N"
@@ -75,8 +75,8 @@ question = "Are file shares visible to everybody?"
 applies = "address"
 tools = ["nmap"]
 vector = "AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"
-pass = "No NFS export, rsync module or iSCSI target was listed"
-fail = "An NFS export, rsync module or iSCSI target is listed without a login"
+pass = "No NFS export, rsync module or iSCSI target was listed, TFTP is closed, and FTP asks for a password"
+fail = "An NFS export, rsync module or iSCSI target is listed without a login, TFTP answers, or FTP lets everybody in"
 
 [[check]]
 id = "SVC.MGMT"
@@ -84,8 +84,17 @@ question = "Are management services reachable?"
 applies = "address"
 tools = ["nmap"]
 vector = "AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"
-pass = "The ports for SNMP and IPMI are closed, and no open port is VNC, Docker or a similar remote control"
-fail = "SNMP, IPMI, VNC, Docker, X11, Radmin, WinBox, a debug port or an open shell answers"
+pass = "The ports for SNMP and IPMI are closed, and no open port is a remote control. SSH has checks of its own"
+fail = "SNMP, IPMI, VNC, TeamViewer, Docker, Java RMI, a debug port or an open shell answers. From outside, Remote Desktop too"
+
+[[check]]
+id = "SVC.EXPOSED"
+question = "Does another service answer that should not be open to everybody?"
+applies = "address"
+tools = ["nmap"]
+vector = "AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N"
+pass = "No service that answered is on kudo's list of risks, and no name server or time server says too much"
+fail = "A proxy, backup program, old service, code server, control system or a name server for everybody answers. From outside, also Windows sharing, LDAP, printers and routers"
 
 [[check]]
 id = "SVC.SUPPORT"
@@ -136,6 +145,15 @@ vector = "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"
 pass = "All checks for such files and pages got an answer, and none matched"
 fail = "A configuration, backup or source file, or a page of a tool, can be read without a login"
 
+[[check]]
+id = "INF.SITES"
+question = "Is every name that this address shows on the target list?"
+applies = "address"
+tools = ["nmap", "testssl", "bbot"]
+vector = "AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N"
+pass = "Every name in the certificates and redirects of its websites is on the target list, or excluded by the client"
+fail = "Never. A website under another name is a gap, not an issue"
+
 # --- cloud
 
 [[check]]
@@ -157,7 +175,7 @@ tools = ["nuclei"]
 vector = "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
 at_most = "partial"
 limit = "The safe checks are only a part of all known ones."
-pass = "Never complete, because the safe profile runs 139 of the 635 checks"
+pass = "Never complete, because the safe profile runs 104 of the 635 checks"
 fail = "Such a check matched"
 
 [[check]]
@@ -392,12 +410,23 @@ fail = "The certificate has expired, is not valid yet, or expires within the war
 
 [[check]]
 id = "TLS.KEY"
-question = "Is the key of the certificate long enough?"
+question = "Are the key and the signature of the certificate strong enough?"
 applies = "tls"
 tools = ["testssl"]
 vector = "AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N"
-pass = "The key has at least the size in the baseline"
-fail = "The key is shorter than the baseline allows"
+pass = "The key has at least the size in the baseline, and the signature uses SHA-2 or better"
+fail = "The key is shorter than the baseline allows, or the certificate is signed with SHA-1 or MD5"
+
+[[check]]
+id = "TLS.WEAKNESS"
+question = "Has the encryption another known weakness?"
+applies = "tls"
+tools = ["testssl"]
+vector = "AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N"
+at_most = "partial"
+limit = "Heartbleed, CCS, Ticketbleed and ROBOT are not tested, because their tests use the hole."
+pass = "Never complete, because four tests are left out. Everything else that testssl.sh tests was fine"
+fail = "Unsafe renegotiation, renegotiation that clients can start, compression, or a small group in the key exchange"
 
 # --- SSH, compared with config/ssh-baseline.txt
 

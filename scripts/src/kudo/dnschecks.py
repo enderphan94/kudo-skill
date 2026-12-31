@@ -16,7 +16,7 @@ from datetime import UTC, datetime, timedelta
 
 from publicsuffixlist import PublicSuffixList
 
-from kudo.lookup import REAL_ANSWERS, Answer
+from kudo.lookup import OTHER_DOMAIN, REAL_ANSWERS, Answer, helps_strangers
 from kudo.questions import NameServers, Source, main_domain
 from kudo.results import INCONCLUSIVE, NOT_APPLICABLE, PARTIAL, Endpoint, Results
 from kudo.targets import PRIVATE, Row, Scope
@@ -42,7 +42,6 @@ INTERNAL = [
     *PRIVATE,
     *map(ipaddress.ip_network, ("169.254.0.0/16", "fe80::/10", "127.0.0.0/8", "::1/128", "0.0.0.0/8")),
 ]
-OTHER_DOMAIN = "example.com"  # a question that no name server of a client should answer
 
 
 @dataclass(frozen=True)
@@ -807,9 +806,10 @@ class Records:
         unclear, serials, no_serial, proofs = [], {}, [], []
         for name, address in allowed:
             other = self.source.ask(OTHER_DOMAIN, "A", server=address)
-            if other.status == "NO-ANSWER":
+            helps = helps_strangers(other)
+            if helps is None:
                 unclear.append(name)
-            elif "ra" in other.flags and other.status != "REFUSED":
+            elif helps:
                 self.verdicts.issue(
                     "DNS.RECURSION",
                     self.name,

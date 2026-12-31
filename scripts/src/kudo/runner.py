@@ -40,6 +40,7 @@ class Command:
     env: dict[str, str] = field(default_factory=dict)
     cwd: Path | None = None
     log_stdout: bool = True  # False if the output is a report, not a log
+    most: int = 0  # bytes of each output that are kept. 0: all. For questions to servers that can talk without end
 
 
 @dataclass(frozen=True)
@@ -137,7 +138,7 @@ class Runner:
             return result("not started")
 
         pumps = [
-            threading.Thread(target=self.save, args=(stream, path, logged, about), daemon=True)
+            threading.Thread(target=self.save, args=(stream, path, logged, about, command.most), daemon=True)
             for stream, path, logged in ((process.stdout, out, command.log_stdout), (process.stderr, err, True))
         ]
         for pump in pumps:
@@ -202,9 +203,9 @@ class Runner:
         process.wait()
         return True
 
-    def save(self, stream: IO[bytes], path: Path, logged: bool, about: dict[str, str]) -> None:
-        """Writes every byte to the original file, and every line to File B."""
-        number, length, start = 0, 0, b""
+    def save(self, stream: IO[bytes], path: Path, logged: bool, about: dict[str, str], most: int = 0) -> None:
+        """Writes every byte to the original file, and every line to File B. most: the rest is read and thrown away."""
+        number, length, start, kept = 0, 0, b"", 0
 
         def end_of_line() -> None:
             nonlocal number, length, start
@@ -227,6 +228,13 @@ class Runner:
 
         with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as original:
             while chunk := stream.read(65_536):
+                if most and kept >= most:
+                    continue
+                if most and kept + len(chunk) >= most:
+                    chunk = chunk[: most - kept]
+                    text = f"More than {most:,} bytes. The rest was thrown away."
+                    self.log.add("note", text, level="warning", **about)
+                kept += len(chunk)
                 original.write(chunk)
                 original.flush()
                 if not logged:

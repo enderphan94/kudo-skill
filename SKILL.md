@@ -4,7 +4,7 @@ description: Scans infrastructure that its owner has authorised, and writes the 
 license: MIT
 compatibility: The scan needs Docker on Linux or macOS, about 5 GB of disk space, and network access to the targets. The review and the report of a finished scan also work without Docker, with Python 3.11 or later.
 metadata:
-  version: "0.2.7"
+  version: "0.2.8"
   source: https://github.com/enderphan94/kudo-skill
 allowed-tools: Bash("${CLAUDE_SKILL_DIR}/scripts/kudo" doctor) Bash("${CLAUDE_SKILL_DIR}/scripts/kudo" prepare *) Bash("${CLAUDE_SKILL_DIR}/scripts/kudo" report *)
 ---

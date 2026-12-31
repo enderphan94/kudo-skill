@@ -20,6 +20,8 @@ from typing import NamedTuple, Protocol
 
 ROOT_SERVER = "198.41.0.4"  # a.root-servers.net
 REAL_ANSWERS = ("NOERROR", "NXDOMAIN")
+OTHER_DOMAIN = "example.com"  # a question that no name server of a client should answer
+UNDERSTOOD = (*REAL_ANSWERS, "SERVFAIL", "REFUSED", "NOTAUTH")  # any other status is about the form of the question
 
 
 class Record(NamedTuple):
@@ -67,6 +69,15 @@ def parse_dig(name: str, rtype: str, text: str, time: str = "") -> Answer:
         text,
         time,
     )
+
+
+def helps_strangers(answer: Answer) -> bool | None:
+    """Whether a name server answers a question about OTHER_DOMAIN for everybody. None: it gave no answer, or an old one
+    did not understand the question, and dig does not ask again. Some give out what they know and do not say that they
+    do this for everybody (flag ra). A server of that domain itself says aa."""
+    if answer.status not in UNDERSTOOD:
+        return None
+    return answer.status != "REFUSED" and ("ra" in answer.flags or bool(answer.records) and "aa" not in answer.flags)
 
 
 class Dig:

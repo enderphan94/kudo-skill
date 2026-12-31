@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from kudo.facts import Facts
 from kudo.results import Endpoint
-from kudo.run import Run, rows
+from kudo.run import Run, SavedCommand, rows
 from kudo.targets import Sites
 from kudo.tools import nmap
 from kudo.tools.baddns import prepare_home
@@ -114,6 +115,10 @@ def judge(run: Run, facts: Facts) -> None:
         path = folder / "restricted" / "scan" / "output.json"
         for number, _, row in rows(path):
             places = places_of(run, facts, str(row.get("netloc") or ""))
+            if places and row.get("type") == "URL":
+                if len(places) == 1:  # of several addresses, BBOT does not say which one it has visited
+                    facts.visited.add(places[0])
+                other_name(facts, places, f"{NAME}/{folder.name}", path, number, row, command)
             if not places or row.get("type") not in ("FINDING", "WAF", "TECHNOLOGY", "URL_HINT", "CODE_REPOSITORY"):
                 continue
             source, data = f"{NAME}/{folder.name}", row.get("data_json") or {}
@@ -152,6 +157,25 @@ def judge(run: Run, facts: Facts) -> None:
                 cves=[str(cve).upper() for cve in data.get("cves") or []],
                 tool_severity=str(data.get("severity", "")),
             )
+
+
+def other_name(
+    facts: Facts, places: list[Endpoint], source: str, path: Path, number: int, row: dict, command: SavedCommand
+) -> None:
+    """The host to which a website sends its visitors. Its name can be another website on the same address. The rest of
+    the link can hold a secret, so only the host is kept."""
+    location = str((row.get("data_json") or {}).get("redirect_location") or "")
+    try:
+        name = urlsplit(location).hostname or ""
+    except ValueError:
+        return
+    own = {place.name or place.address for place in places}
+    if not name or name in own or not any(facts.has_room(place.address) for place in places):
+        return
+    view = json.dumps({"type": "URL", "netloc": row.get("netloc"), "redirect to the host": name})
+    proof = facts.results.evidence(source, path, number, view, command=command.argv, time=command.started)
+    for place in places:
+        facts.mentioned(place.address, name, f"redirect on {place.port}/tcp", [source], [proof])
 
 
 def places_of(run: Run, facts: Facts, netloc: str) -> list[Endpoint]:
